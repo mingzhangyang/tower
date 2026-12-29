@@ -1,7 +1,7 @@
 // Run with node --test test.js. The tests advance the same 60 Hz simulation as the game.
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {Battle,mountFrame,muzzle,mountIndex,branches,reactions,newTower,waves,road,causeway,fork,bridgeEnd,onBridge,tidePeriod,surgeLock}=require('./battle');
+const {Battle,stages,trials,mountFrame,muzzle,mountIndex,branches,reactions,newTower,waves,road,causeway,fork,bridgeEnd,onBridge,tidePeriod,surgeLock}=require('./battle');
 function finishWave(game,skill=false){
   game.start();
   for(let i=0;i<60*120&&game.state==='fight';i++){
@@ -368,4 +368,159 @@ test('poison and lava continue doing damage without retriggering an impact each 
   assert.equal(e.flash,0);
   assert.ok(Math.abs(e.hp-before+15)<1e-6);
   assert.equal(events.filter(name=>name==='hit').length,1);
+});
+
+function calderaFight(kind){
+  const g=new Battle(()=>{},'caldera');
+  g.slots.fill(null);
+  g.start();g.timer=200;
+  g.spawnEnemy(kind,1);
+  return [g,g.enemies[0]];
+}
+test('caldera routes separate, keep their own progress, then share the beacon',()=>{
+  const [g,e]=calderaFight(0),{high,low,fork}=g.stage;
+  assert.notEqual(low,high);
+  assert.equal(low[fork-1],high[fork-1]);
+  assert.equal(low.at(-1),high.at(-1));
+  assert.notEqual(low[fork+270],high[fork+270]);
+  e.s=fork-1;
+  advance(g,1);assert.equal(e.route,low);
+  g.setTide(true,7);advance(g,90);
+  assert.equal(e.route,low);assert.equal(e.wet,0);
+  assert.equal(g.pads[2].y,g.stage.raftHigh.y);
+  assert.equal(g.remaining(e),low.length-e.s);
+  assert.ok(g.surge());advance(g,42);
+  assert.ok(e.s<fork);
+  advance(g,100);assert.equal(e.route,high);
+  assert.ok(e.y<high[fork].y);
+  assert.deepEqual([stages.isle.pads[2].x,stages.isle.pads[2].y],[465,622]);
+});
+test('spring and volcanic vent trigger conduct and overload on their respective lanes',()=>{
+  for(const high of [true,false]){
+    const [g,e]=calderaFight(0);
+    g.setTide(high,7);
+    const vent=g.stage.vents.find(v=>v.path===g.route);
+    Object.assign(e,{route:g.route,s:vent.s-1});
+    advance(g,1);
+    assert.equal(e[vent.status],3);
+    const hp=e.hp;
+    g.shock(e,10);
+    assert.equal(hp-e.hp,high?20:13);
+    assert.equal(g.reactions[high?'conduct':'overload'],1);
+    if(!high){advance(g,2);assert.equal(e.ember,0)}
+  }
+});
+test('whale telegraphs its dash, is wet during windup, and can be interrupted three ways',()=>{
+  for(const stop of ['none','ice','wire','surge']){
+    const [g,e]=calderaFight(6);
+    e.nextCast=0;advance(g,1);
+    assert.ok(e.cast&&e.wet>0);
+    if(stop==='ice'){
+      const tower=newTower(1);
+      g.fire(tower,g.pads[1],g.stats(tower),[e]);
+      assert.equal(g.reactions.freeze,1);
+    }
+    if(stop==='wire'){
+      g.wire={a:{x:e.x-30,y:e.y},b:{x:e.x+30,y:e.y},left:4,caught:new Set()};
+      g.intercept(1/60);
+    }
+    if(stop==='surge')assert.ok(g.surge());
+    if(stop==='none'){
+      advance(g,108);assert.ok(e.dash>0);
+      const s=e.s;advance(g,30);assert.ok(e.s-s>e.speed);
+    }else{
+      advance(g,1);
+      assert.ok(e.stun>1);
+      advance(g,110);assert.equal(e.dash,0);
+    }
+    assert.equal(e.cast,null);
+  }
+});
+test('dry crab armor breaks in water and is permanently shed at half health',()=>{
+  const [g,e]=calderaFight(7);
+  g.damage(e,100,'venom');
+  assert.equal(e.max-e.hp,68);
+  e.wet=1;g.damage(e,100,'venom');
+  assert.equal(e.max-e.hp,168);
+  g.damage(e,e.hp-e.max*.5,'venom');
+  assert.ok(e.rage);e.wet=0;
+  g.damage(e,100,'venom');assert.equal(e.hp,e.max*.5-100);
+  for(const i of [0,1,2])g.slots[i]=newTower(0);
+  e.nextCast=0;advance(g,1);
+  assert.equal(new Set(e.cast.pads).size,2);
+  assert.ok(g.surge());assert.equal(e.cast,null);
+  advance(g,139);
+  assert.ok(g.pads.every(p=>!p.sealed));
+});
+test('meteor locks a socket, so moving out dodges it and moving in suspends fire until expiry',()=>{
+  const [g,e]=calderaFight(7);
+  e.s=170;e.speed=0;e.nextCast=0;g.slots[1]=newTower(0);
+  advance(g,1);assert.deepEqual(e.cast.pads,[1]);
+  g.move(1,7);
+  advance(g,138);
+  assert.equal(g.pads[1].sealed,3.5);
+  assert.equal(g.pads[7].sealed,0);
+  g.move(7,1);
+  const t=g.slots[1];
+  const before=t.attacks;
+  t.cd=0;
+  advance(g,209);
+  assert.equal(t.attacks,before);
+  advance(g,1);
+  assert.equal(g.pads[1].sealed,0);
+  assert.equal(t.attacks,before+1);
+});
+test('trials use the right boss wave and end immediately after it, with a winnable loadout',()=>{
+  for(const k of [5,6,7]){
+    const g=new Battle(()=>{},'isle',k);
+    assert.equal(g.stage.id,trials[k].map);
+    assert.equal(g.wave,trials[k].wave);
+    assert.ok(g.order.includes(k));
+    if(k===5){g.build(6,3);g.upgrade(6);g.upgrade(6,1)}
+    if(k===6)g.build(0,2);
+    if(k===7){g.build(5,2);g.upgrade(5);g.upgrade(5,0)}
+    g.start();
+    for(let j=0;j<6000&&g.state==='fight';j++){
+      if(g.boss?.cast&&g.boss.cast.left<1.5)g.surge();
+      g.tick(1/60);
+    }
+    assert.equal(g.state,'won');
+    assert.equal(g.kills,g.order.length);
+    assert.ok(g.pads.every(p=>!p.sealed));
+  }
+});
+test('a whale breach loses a trial, but only costs 12 life in the campaign',()=>{
+  for(const trial of [0,6]){
+    const g=new Battle(()=>{},'caldera',trial);
+    g.start();g.timer=10;g.spawnEnemy(6,1);
+    const e=g.boss;
+    e.s=e.route.length-.1;
+    advance(g,1);
+    assert.equal(g.life,8);
+    assert.equal(g.state,trial?'lost':'fight');
+  }
+});
+test('both bosses appear once in a full caldera campaign with three blessings',()=>{
+  const bosses=[];
+  const g=new Battle((event,e)=>{if(event==='boss')bosses.push(e.kind)},'caldera');
+  for(let wave=1;wave<=10;wave++){
+    assert.equal(g.wave,wave);
+    for(const [slot,type] of [[2,3],[5,2],[0,2],[3,0],[6,3],[7,2]])g.build(slot,type);
+    for(const i of [2,1,5,4,0,3,6,7]){
+      const t=g.slots[i];
+      if(t?.level===1)g.upgrade(i);
+      if(t?.level===2)g.upgrade(i,i%3);
+    }
+    g.start();
+    for(let tick=0;tick<7200&&g.state==='fight';tick++){
+      if(!g.skill&&(g.boss?.cast||g.enemies.some(e=>e.s>1050)))g.surge();
+      g.tick(1/60);
+    }
+    assert.notEqual(g.state,'fight');
+    if(wave%3===0){
+      assert.equal(g.state,'pick');g.choose(g.choices[0]);
+    }
+  }
+  assert.deepEqual(bosses,[6,7]);
+  assert.equal(g.state,'won');
 });

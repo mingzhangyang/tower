@@ -85,7 +85,9 @@ const beasts=[
   {name:'铁甲龟',hp:255,speed:77,size:78,loss:3,pay:14,desc:'抵挡一半炮伤'},
   {name:'弯刀鲨',hp:198,speed:127,size:75,loss:2,pay:12,desc:'高速重型突击'},
   {name:'幽灵船长',hp:150,speed:142,size:70,loss:2,pay:11,desc:'免疫冰晶减速'},
-  {name:'深海霸主',hp:2360,speed:68,size:134,loss:20,pay:100,desc:'撞毁灯塔，抗减速'}
+  {name:'深海霸主',hp:2360,speed:68,size:134,loss:20,pay:100,desc:'撞毁灯塔，抗减速',tip:'抵抗减速，用怒潮配合雷暴塔集中输出'},
+  {name:'破浪鲸将',hp:1020,speed:76,size:136,loss:12,pay:90,desc:'蓄力后沿路冲刺',tip:'蓄力时自带潮湿，冰封、眩晕或怒潮可以打断'},
+  {name:'熔甲蟹皇',hp:1940,speed:60,size:150,loss:20,pay:125,desc:'落星封台，半血狂暴',tip:'潮湿破甲，怒潮打断落星。半血时脱甲，锁定两座塔台'}
 ];
 const waves=[
   ['00000000',1.08,1],
@@ -99,6 +101,36 @@ const waves=[
   ['441111333444233332244411133',.48,3.7],
   ['220333244500033311144422233',.62,4.3]
 ];
+// The caldera shares only the dock and the approach to the beacon. Sample
+// these once so a unit pushed back past the junction rejoins the exact dock.
+const jetty=sampleRoad([[102,505],[175,500],[218,478],[277,471],[336,463]]);
+const beacon=sampleRoad([[1346,449],[1400,445],[1450,440],[1507,418]]);
+const around=knots=>[...jetty,...sampleRoad([[336,463],...knots,[1346,449]]),...beacon];
+const north=around([[390,398],[434,298],[470,238],[514,202],[571,186],[645,193],[764,245],[849,260],[937,253],[1077,205],[1145,199],[1201,219],[1252,276],[1301,388]]);
+const south=around([[397,500],[462,588],[515,644],[568,668],[649,664],[772,636],[858,638],[990,665],[1083,667],[1159,642],[1224,588],[1284,506]]);
+const calderaWaves=[
+  ['000001100',.97,1],['001101100220',.82,1.12],['200011303002100',.73,1.28],
+  ['1133111102200331',.64,1.52],['00223061003322011',.75,1.83],
+  ['44011102204334404402',.59,2.18],['333001112203334444333',.57,2.61],
+  ['2203032220113440222232',.6,2.98],['441131333042223333111144422',.5,3.46],
+  ['22033327440003331114422233',.64,4.05]
+];
+const stages={
+  isle:{id:'isle',name:'灯塔岛',pads,raftHigh:{x:356,y:650},high:road,low:causeway,fork,waves,
+    chests:[[845,278],[1327,630]],bosses:[5],routes:['石桥','山路'],vents:[]},
+  caldera:{id:'caldera',name:'熔潮环礁',high:north,low:south,fork:jetty.length,waves:calderaWaves,
+    pads:[[548,281],[271,343],[593,498],[395,668],[1370,337],[1127,547],[1148,285],[1331,560]].map(([x,y])=>({x,y})),
+    raftHigh:{x:566,y:441},chests:[[397,145],[1251,690]],bosses:[6,7],routes:['南火道','北泉道'],
+    vents:[{path:north,s:north.findIndex(p=>p.x>=592),status:'wet'},
+           {path:south,s:south.findIndex(p=>p.x>=575),status:'ember'}]}
+};
+// Trials replay the campaign wave with an editable defense. The same combat
+// rules, health, skill timers and victory condition apply.
+const trials={
+  5:{map:'isle',wave:10,gold:700,towers:[[1,0,0],[2,3,0],[4,1,1],[3,2,0]]},
+  6:{map:'caldera',wave:5,gold:370,towers:[[1,0],[2,3],[4,1]]},
+  7:{map:'caldera',wave:10,gold:600,towers:[[1,2,1],[2,3,0],[0,0,1],[3,0,0],[4,3,1],[6,1,1]]}
+};
 const gifts=[
   {name:'烈焰火药',icon:'t0',desc:'火炮伤害 +40%，溅射半径 +30%'},
   {name:'极寒之心',icon:'t1',desc:'冰环半径 +25%，减速提升至 60%'},
@@ -131,16 +163,30 @@ function muzzle(t,p,port=0){
   return {x:p.x+k*(length*c-side*s),y:p.y+k*(-61-height+.669*(length*s+side*c))};
 }
 class Battle{
-  constructor(event=()=>{}){
+  constructor(event=()=>{},map='isle',trial=0){
+    const preset=trials[trial];
+    this.stage=stages[preset?.map||map];
+    this.trial=trial;
     this.emit=event;
-    this.gold=300;this.life=20;this.wave=1;this.kills=0;this.clock=0;
+    this.gold=preset?.gold??300;this.life=20;this.wave=preset?.wave||1;this.kills=0;this.clock=0;
     this.state='ready';this.skill=0;this.wire=null;this.wireCD=0;this.opened=new Set();this.boons=new Set();
-    this.pads=pads.map(p=>({...p}));
+    this.modified=false;
+    this.pads=this.stage.pads.map(p=>({...p,sealed:0}));
     this.prepareTide();
     this.slots=this.pads.map((p,i)=>i===1?newTower(0):i===4?newTower(1):null);
+    if(preset){
+      this.slots.fill(null);
+      for(const [slot,type,branch] of preset.towers){
+        const t=this.slots[slot]=newTower(type);
+        t.spent+=this.stats(t).price;t.level=2;
+        if(branch!=null){t.spent+=this.stats(t).price;t.level=3;t.branch=branch}
+      }
+    }
     this.enemies=[];this.shots=[];this.pools=[];
     this.reactions=Object.fromEntries(Object.keys(reactions).map(key=>[key,0]));this.uid=0;
   }
+  get route(){return this.tide.high?this.stage.high:this.stage.low}
+  get order(){return this.stage.waves[this.wave-1][0]}
   prepareTide(){
     const [high,duration]=openingTides[this.wave-1];
     this.tide={high,duration,left:duration,level:Number(high)};
@@ -148,8 +194,9 @@ class Battle{
   }
   positionRaft(){
     const p=this.pads[2],level=this.tide.level;
-    p.x=pads[2].x-109*level;
-    p.y=pads[2].y+28*level;
+    const start=this.stage.pads[2],end=this.stage.raftHigh;
+    p.x=start.x+(end.x-start.x)*level;
+    p.y=start.y+(end.y-start.y)*level;
   }
   setTide(high,duration){
     const tide=this.tide,changed=high!==tide.high;
@@ -177,6 +224,7 @@ class Battle{
   }
   build(i,type){
     if(this.slots[i]||this.gold<towers[type].cost)return false;
+    this.modified=true;
     this.slots[i]=newTower(type);
     this.gold-=towers[type].cost;this.emit('build',this.pads[i]);return true;
   }
@@ -187,15 +235,18 @@ class Battle{
     if(t.level===2&&(!Number.isInteger(branch)||!branches[t.type][branch]))return false;
     const price=this.stats(t).price;
     if(price>this.gold)return false;
+    this.modified=true;
     this.gold-=price;t.level++;t.spent+=price;
     t.branch=branch;t.attacks=0;
     this.emit(t.level===3?'evolve':'build',this.pads[i],t);
     return true;
   }
   sell(i){
+    this.modified=true;
     this.gold+=this.stats(this.slots[i]).refund;this.slots[i]=null;this.emit('sell',this.pads[i]);
   }
   move(a,b){
+    this.modified=true;
     [this.slots[a],this.slots[b]]=[this.slots[b],this.slots[a]];
     this.emit('build',this.pads[b]);
     if(this.state==='fight'&&!this.wireCD&&a!==b){
@@ -216,7 +267,7 @@ class Battle{
       const point={x:w.a.x+dx*along,y:w.a.y+dy*along*squash};
       if(dist(point,e)>e.size*.32)continue;
       w.caught.add(e.id);
-      e.stun=Math.max(e.stun,e.kind===5?.35:.85);
+      e.stun=Math.max(e.stun,e.kind>=5?.35:.85);
       this.shock(e,60+this.wave*18,point);
       this.emit('zap',e);
     }
@@ -237,8 +288,55 @@ class Battle{
   spawnEnemy(kind,mult){
     const base=beasts[kind], hp=Math.round(base.hp*mult);
     this.enemies.push({...base,kind,hp,max:hp,id:this.uid++,s:0,
-      route:road,frozen:0,exposed:0,ember:0,shatterCD:0,freezeCD:0,stun:0,slow:0,wet:0,poison:0,venom:0,flash:0,push:0,...road[0]});
-    if(kind===5)this.emit('boss',this.enemies.at(-1));
+      route:this.stage.high,frozen:0,exposed:0,ember:0,shatterCD:0,freezeCD:0,stun:0,slow:0,wet:0,poison:0,venom:0,flash:0,push:0,...this.stage.high[0]});
+    if(kind>=5){
+      const e=this.enemies.at(-1);
+      Object.assign(e,{nextCast:kind===6?2:2.7,cast:null,dash:0,rage:false});
+      this.emit('boss',e);
+    }
+  }
+  // Skill telegraphs live on the simulation clock. They pause with combat,
+  // follow the moving socket and disappear instantly when the caster dies.
+  get boss(){return this.enemies.find(e=>e.kind>=5&&e.hp>0)}
+  interrupt(e){
+    if(!e.cast)return;
+    e.cast=null;e.stun=Math.max(e.stun,1.55);
+    e.nextCast=4.6;
+    this.emit('disrupt',e);
+  }
+  bossAction(e,dt){
+    e.dash=Math.max(0,e.dash-dt);
+    if(e.cast){
+      if(e.kind===6&&(e.stun||e.frozen)){this.interrupt(e);return}
+      if((e.cast.left-=dt)>1e-8)return;
+      if(e.kind===6){
+        e.dash=1.25;
+        this.emit('rush',e);
+      }else{
+        for(const index of e.cast.pads){
+          const p=this.pads[index];
+          p.sealed=3.5;
+          this.emit('meteor',p);
+        }
+      }
+      e.cast=null;e.nextCast=e.rage?3.4:4.5;
+      return;
+    }
+    if(e.stun||e.frozen||e.push>0||e.dash)return;
+    if((e.nextCast-=dt)>1e-8)return;
+    if(e.kind===6){
+      e.wet=Math.max(2.5,e.wet);
+      e.cast={duration:1.8,left:1.8};
+    }else{
+      // Target the platforms currently threatening the crab. The lock stays
+      // on the socket, so players can evacuate a valuable tower before impact.
+      const candidates=this.pads.map((p,i)=>({i,d:dist(p,e)}))
+        .filter(({i})=>this.slots[i]&&!this.pads[i].sealed)
+        .sort((a,b)=>a.d-b.d);
+      if(!candidates.length){e.nextCast=.5;return}
+      e.cast={duration:2.3,left:2.3,pads:candidates.slice(0,e.rage?2:1).map(c=>c.i)};
+    }
+    this.emit('cast',e);
   }
   get cooldown(){return this.boons.has(4)?14:26}
   surge(){
@@ -247,15 +345,24 @@ class Battle{
     // A surge guarantees at least six seconds of high water.
     if(!this.tide.high||this.tide.left<surgeLock)this.setTide(true,surgeLock);
     for(let e of this.enemies){
-      e.wet=6;e.push=.7;e.back=Math.min(e.s,(this.boons.has(4)?570:285)*(e.kind===5?.55:1));
-      this.damage(e,Math.ceil(e.max*(e.kind===5?.05:.18)),'wave');
+      if(e.hp<=0)continue;
+      if(e.cast)this.interrupt(e);
+      if(e.dash)e.dash=0;
+      e.wet=6;e.push=.7;e.back=Math.min(e.s,(this.boons.has(4)?570:285)*(e.kind>=5?.55:1));
+      this.damage(e,Math.ceil(e.max*(e.kind>=5?.05:.18)),'wave');
     }
     this.emit('wave');return true;
   }
   damage(e,n,source,from){
     if(e.hp<=0)return;
     const before=e.hp;
-    e.hp-=n*(e.exposed?1.2:1);
+    const armored=e.kind===7&&!e.rage&&!e.wet;
+    e.hp-=n*(e.exposed?1.2:1)*(armored?.68:1);
+    if(e.kind===7&&!e.rage&&e.hp>0&&e.hp<=e.max*.5){
+      e.rage=true;
+      e.nextCast=Math.min(.8,e.nextCast);
+      this.emit('enrage',e);
+    }
     // Environmental damage is continuous. Only discrete strikes impart a kick.
     if(source){
       e.flash=.08;
@@ -270,7 +377,7 @@ class Battle{
     this.emit('reaction',e,key);
   }
   immobilize(e,status,seconds){
-    e[status]=Math.max(e[status],seconds*(e.kind===5 ? .5 : 1));
+    e[status]=Math.max(e[status],seconds*(e.kind>=5 ? .5 : 1));
   }
   shock(e,dmg,from){
     if(e.wet){
@@ -371,8 +478,8 @@ class Battle{
       const gap=center.s-e.s;
       if(Math.abs(gap)>160)continue;
       const origin={x:e.x,y:e.y};
-      e.s+=gap*(e.kind===5 ? .12 : .62);
-      if(e.s<fork)e.route=road;
+      e.s+=gap*(e.kind>=5 ? .12 : .62);
+      if(e.s<this.stage.fork)e.route=this.stage.high;
       Object.assign(e,e.route[Math.floor(e.s)]);
       this.emit('pull',origin,e);
     }
@@ -420,14 +527,18 @@ class Battle{
   }
   remaining(e){
     // On the dock, estimate using the route that is currently open.
-    const route=e.s<fork&&!this.tide.high?causeway:e.route;
+    const route=e.s<this.stage.fork?this.route:e.route;
     return route.length-e.s;
   }
   tick(dt){
     if(this.state!=='fight')return;
     this.advanceTide(dt);
+    for(const p of this.pads)if(p.sealed){
+      p.sealed-=dt;
+      if(p.sealed<1e-8)p.sealed=0;
+    }
     this.clock+=dt;this.skill=Math.max(0,this.skill-dt);
-    const [order,delay,mult]=waves[this.wave-1];
+    const [order,delay,mult]=this.stage.waves[this.wave-1];
     this.timer-=dt;
     if(this.spawn<order.length&&this.timer<=0){
       this.spawnEnemy(+order[this.spawn++],mult);
@@ -441,20 +552,30 @@ class Battle{
       if(e.poison){this.damage(e,e.venom*dt*(this.boons.has(2)?2:1))}
       else e.venom=0;
       if(e.hp<=0)continue;
+      if(e.kind>=6)this.bossAction(e,dt);
       const before=e.s;
       const wading=this.tide.high&&onBridge(e);
       if(wading)e.wet=Math.max(e.wet,3);
       if(e.push>0){
         e.s=Math.max(0,e.s-e.back*Math.min(dt,e.push)/.7);e.push-=dt;
       }else{
-        const slow=e.slow?(this.boons.has(1)?.6:.42)*(e.kind===5 ? .5 : 1):0;
-        if(!e.stun&&!e.frozen)e.s+=e.speed*dt*(1-slow)*(wading ? .65 : 1);
+        const slow=e.slow?(this.boons.has(1)?.6:.42)*(e.kind>=5 ? .5 : 1):0;
+        if(!e.stun&&!e.frozen){
+          const pace=e.dash?2.85:e.cast ? .32 : 1;
+          e.s+=e.speed*dt*(1-slow)*(wading ? .65 : 1)*pace;
+        }
       }
-      if(before<fork&&e.s>=fork)e.route=this.tide.high?road:causeway;
-      if(e.s<fork)e.route=road;
+      if(before<this.stage.fork&&e.s>=this.stage.fork)e.route=this.route;
+      for(const vent of this.stage.vents){
+        if(e.route===vent.path&&before<vent.s&&e.s>=vent.s){
+          e[vent.status]=Math.max(3,e[vent.status]);
+          this.emit('vent',e,vent.status);
+        }
+      }
+      if(e.s<this.stage.fork)e.route=this.stage.high;
       if(e.s>=e.route.length){
         e.hp=0;this.life=Math.max(0,this.life-e.loss);this.emit('leak',e);
-        if(!this.life){this.state='lost';this.emit('end');return}
+        if(!this.life||(this.trial&&e.kind===this.trial)){this.state='lost';this.emit('end');return}
       }else Object.assign(e,e.route[Math.floor(e.s)]);
     }
     this.pools=this.pools.filter(p=>(p.left-=dt)>1e-8);
@@ -467,7 +588,9 @@ class Battle{
     });
     this.slots.forEach((t,i)=>{
       if(!t)return;
-      t.recoil=Math.max(0,t.recoil-dt);t.cd-=dt;
+      t.recoil=Math.max(0,t.recoil-dt);
+      if(this.pads[i].sealed)return;
+      t.cd-=dt;
       const rotating=mountIndex(t)>=0;
       if(t.cd>0&&!rotating)return;
       const st=this.stats(t),p=this.pads[i];
@@ -483,8 +606,9 @@ class Battle{
     });
     this.enemies=this.enemies.filter(e=>e.hp>0);
     if(!this.enemies.length&&this.spawn===order.length){
+      for(const p of this.pads)p.sealed=0;
       this.shots=[];this.pools=[];this.wire=null;this.wireCD=0;this.slots.forEach(t=>{if(t)t.cd=t.recoil=0});
-      if(this.wave===waves.length){this.state='won';this.emit('end');return}
+      if(this.trial||this.wave===this.stage.waves.length){this.state='won';this.emit('end');return}
       const reward=55+this.wave*5;
       this.gold+=reward;this.skill=Math.max(0,this.skill-8);
       this.state=this.wave++%3===0?'pick':'ready';
@@ -499,4 +623,4 @@ class Battle{
   }
 }
 
-if(typeof module!=='undefined')module.exports={Battle,mountFrame,muzzle,mountIndex,branches,reactions,newTower,pads,road,waves,causeway,fork,bridgeEnd,onBridge,tidePeriod,surgeLock};
+if(typeof module!=='undefined')module.exports={Battle,stages,trials,beasts,mountFrame,muzzle,mountIndex,branches,reactions,newTower,pads,road,waves,causeway,fork,bridgeEnd,onBridge,tidePeriod,surgeLock};

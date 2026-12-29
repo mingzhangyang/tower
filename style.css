@@ -183,3 +183,36 @@ h1{font-size:44px;margin:0 0 15px;color:#ffdf65;text-shadow:0 4px 0 #7b3a16}
 #boss i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(#ffae63,#ff472b 45%,#dc1449 75%,#ff5461)}
 #boss span{position:relative;text-shadow:0 2px 1px #471421,1px -1px 1px #471421;font-size:20px}
 #boss:not([hidden])~#notify{top:189px}
+
+/* Sea chart, encounter selection and boss skill strip */
+#maps{position:absolute;right:49px;bottom:142px;gap:9px;height:54px;width:270px;padding:0 13px 1px 9px;font-size:25px;border-radius:21px;border:3px solid #ffda72;background:var(--navy);text-shadow:var(--text);box-shadow:0 0 0 3px var(--deep),var(--shadow)}
+#maps svg{width:43px;height:40px}
+#maps small{font-size:21px;color:#ffdf73;padding-left:10px;border-left:2px solid #7397a6}
+.small #maps{right:85px}
+#maps span{flex:1}
+#boss small{position:absolute;left:50%;top:48px;transform:translateX(-50%);white-space:nowrap;padding:3px 22px 5px;color:#c2ffff;background:#133258ed;border-radius:0 0 17px 17px;font-size:21px;box-shadow:0 3px 0 #13253a}
+#boss small.alert{background:#9f2015;color:#fff09a}
+/* Keep the north lane clear. The caldera has no path over its fortress. */
+.caldera #boss{left:54%;top:calc(50% - 72px);width:393px}
+.caldera #boss small{border-radius:0 0 15px 15px;padding:5px 13px;font-size:20px}
+.caldera #boss:not([hidden])~#notify{top:calc(50% + 34px);font-size:21px;padding:7px 14px}
+#dialog.atlas{width:1032px;padding:22px 34px 33px}
+.islands,.duels{display:grid;grid-template-columns:repeat(2,1fr);gap:22px}
+.island,.duel{border:3px solid #5581ab;border-radius:19px;overflow:hidden;background:linear-gradient(#1d476e,#071e37);box-shadow:0 6px 0 #091d34;text-align:left;display:block}
+.island.here,.island:hover,.duel:hover{border-color:#ffda60}
+.island img{width:100%;aspect-ratio:1.91;object-fit:cover;display:block;border-bottom:3px solid #507a9c}
+.island strong{display:block;font-size:31px;line-height:1.35;margin:10px 0 0 16px}
+.island small{display:block;font-size:20px;margin:0 0 14px 16px;color:#c5e4fc}
+.island em{position:absolute;right:14px;bottom:24px;background:linear-gradient(#ffdc48,#ff8f00);border:2px solid #ffdf74;border-radius:14px;box-shadow:0 4px 0 #9b4612;font-size:22px;font-style:normal;color:#571f09;text-shadow:0 1px 0 #ffdd68;padding:5px 13px}
+.duelTitle{margin:25px 0 9px;color:#ffdc63;text-align:left;font-size:28px}
+.duelTitle span{padding-left:14px;font-size:21px;color:#cae2ff}
+.duels{grid-template-columns:repeat(3,1fr);gap:14px}
+.duel{height:126px;display:flex;flex-direction:column;align-items:start;justify-content:center;padding-left:127px;background:radial-gradient(circle at 19% 42%,#337a9a,#102e50 52%,#0b223d)}
+.duel:first-of-type{background:radial-gradient(circle at 19% 42%,#7758aa,#2b2a53 52%,#161d39)}
+.duel:last-of-type{background:radial-gradient(circle at 19% 42%,#b8532b,#532338 52%,#201632)}
+.duel b{font-size:26px}
+.duel span{font-size:19px;color:#fcecd8}
+.duel img{position:absolute;left:4px;top:4px;width:118px;height:110px;filter:drop-shadow(0 4px 4px #06192e)}
+
+.strategy{margin-top:12px;color:#ffdf91;font-size:21px}
+.caldera #boss small{white-space:nowrap}

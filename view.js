@@ -4,7 +4,7 @@ const sprites={};
 const artURL=id=>window.inlineArt?.[id] || 'assets/'+id+'.webp';
 function loadArt(){
   const variants=branches.flatMap((row,type)=>row.map((_,branch)=>towerIcon({type,branch})));
-  return Promise.all([...variants,'bases',...Array.from({length:7},(_,i)=>'mount'+i),'isle','inlet',...Array.from({length:6},(_,i)=>'e'+i),'t0','t1','t2','t3','i0','i1','i2','i3'].map(id=>{
+  return Promise.all([...variants,'bases',...Array.from({length:7},(_,i)=>'mount'+i),'isle','caldera','inlet',...Array.from({length:8},(_,i)=>'e'+i),'t0','t1','t2','t3','i0','i1','i2','i3'].map(id=>{
     const img=sprites[id]=new Image();
     img.src=artURL(id);return img.decode();
   }));
@@ -77,9 +77,8 @@ function imageAt(id,x,y,w,h=w){
   const img=sprites[id],s=Math.min(w/img.width,h/img.height);
   ctx.drawImage(img,x-img.width*s/2,y-img.height*s,img.width*s,img.height*s);
 }
-const chests=[[845,278],[1327,630]];
 function scenery(){
-  let image=sprites.isle;
+  const {chests,id}=game.stage,image=sprites[id];
   ctx.drawImage(image,0,0);
   if(oy>0){
     const extra=oy/ys;
@@ -95,14 +94,16 @@ function scenery(){
     let t=Math.sin(j+now*(1+j%4*.5));
     if(t>.65)star(x+Math.sin(now+j)*5,y, (t-.65)*21,'#ffffffdb');
   }
-  glow(1593,185,84+8*Math.sin(now*2),'#fff595bd');
+  const volcano=id==='caldera';
+  glow(volcano?1576:1593,volcano?229:185,84+8*Math.sin(now*2),'#fff595bd');
   for(let [x,y] of chests){
     if(game.opened.has(x))continue;
     let t=Math.sin(now*2+x);
     if(t>0){glow(x,y,45,'#ffcd3277');star(x+4,y-6,14*t,'white');star(x+25,y+9,6*t,'#fffcad')}
   }
   // Faint foam rings expand around offshore rocks.
-  for(const [x,y,w] of [[974,72,35],[100,130,62],[1408,61,71],[125,776,103],[1548,839,90],[1592,660,41]]){
+  const rocks=volcano?[[153,137,80],[996,69,53],[1526,64,75],[137,824,91],[1531,843,76],[1599,711,56]]:[[974,72,35],[100,130,62],[1408,61,71],[125,776,103],[1548,839,90],[1592,660,41]];
+  for(const [x,y,w] of rocks){
     for(let j=0;j<2;j++){
       let t=(now*.34+x*.1+j*.5)%1;
       ellipse(x,y,w*(.9+t*.53),w*(.36+t*.24),null,'rgba(201,255,255,'+(.5*Math.sin(t*Math.PI))+')',2);
@@ -206,8 +207,11 @@ function drawRaft(){
 function trail(){
   const high=game.tide.high,ready=game.state==='ready';
   // Always mark the branch taken by the next unit, including during combat.
-  const arrows=[[high?339:373,high?road:causeway,true]];
-  if(ready){
+  const island=game.stage.id==='isle';
+  const arrows=[[island?(high?339:373):game.stage.fork+56,game.route,true]];
+  if(ready&&!island){
+    for(const k of [55,game.route.length-678,game.route.length-195])arrows.push([k,game.route,false]);
+  }else if(ready){
     for(const k of (high?[75,550,989,1490,1975,2380]:[75,1160,1490,1975,2380]))arrows.push([k,road,false]);
   }
   for(const [start,path,branch] of arrows){
@@ -282,6 +286,7 @@ function enemy(e){
   ellipse(x,y,w*.28,w*.1,'#4a261b4d');
   if(e.slow)ellipse(x,y,w*.47,w*.24,'#26baff66','#cdfaff',2.6);
   if(e.wet)ellipse(x,y,w*.5,w*.26,null,'#269eff',4);
+  if(kind>=6)bossAura(e);
   drawBody(e);
   if(game.tide.high&&onBridge(e)){
     const r=w*.43;
@@ -321,7 +326,7 @@ function enemy(e){
       ellipse(x+Math.sin(j*4+e.id)*w*.39,y-w*t,5-t*3,5-t*3,'#adff25','#489300',1)
     }
   }
-  let width=kind===5?114:47,top=y-w*(kind===0?.86:1)-10;
+  let width=kind>=5?114:47,top=y-w*(kind===0?.86:1)-10;
   ctx.fillStyle='#1c2436';ctx.beginPath();ctx.roundRect(x-width/2-2,top-2,width+4,11,4);ctx.fill();
   let pct=Math.max(0,e.hp/e.max);
   const hit=hits.get(e);
@@ -410,7 +415,7 @@ function render(dt){
   camera();
   shake=Math.max(0,shake-dt*35);
   scenery();
-  drawInlet();
+  if(game.stage.id==='isle')drawInlet();else drawCaldera();
   drawRaft();
   trail();
   const focus=drag?.active?hover:selected!==null?selected:hover;
@@ -438,7 +443,7 @@ function render(dt){
   game.pads.forEach((p,i)=>padArt(i));
   if(game.wire)cable(game.wire.a,game.wire.b,false);
   if(drag?.active&&drag.slot!=null)cable(game.pads[drag.slot],hover===null?drag.pos:game.pads[hover],true);
-  let objects=game.enemies.map(e=>({y:e.y,draw:()=>enemy(e)}));
+  let objects=game.enemies.map(e=>({y:e.kind>=6?e.y+55:e.y,draw:()=>enemy(e)}));
   game.slots.forEach((t,i)=>{
     if(t)objects.push({y:game.pads[i].y,draw:()=>turret(game.pads[i],t,drag?.active&&drag.slot===i)});
   });
@@ -446,6 +451,7 @@ function render(dt){
   if(drag?.active){
     turret(hover===null?drag.pos:game.pads[hover],drag.slot!=null?game.slots[drag.slot]:newTower(buy),true)
   }else if(buy!==null&&hover!==null&&!game.slots[hover])turret(game.pads[hover],newTower(buy),true);
+  if(game.stage.id==='caldera')drawThreats();
   game.shots.forEach(shot);
   const rate=game.state==='fight'?Math.sqrt(speed):1;
   fx=fx.filter(f=>(f.time+=dt*rate)<f.ttl);

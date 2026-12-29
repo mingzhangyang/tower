@@ -8,7 +8,7 @@ root = Path(__file__).parent
 page = (root / 'index.html').read_text()
 page = page.replace('<link rel="stylesheet" href="style.css">',
                     '<style>' + (root / 'style.css').read_text() + '</style>')
-for name in ('battle.js', 'view.js', 'motion.js', 'game.js'):
+for name in ('battle.js', 'view.js', 'motion.js', 'caldera.js', 'game.js'):
     page = page.replace(f'<script src="{name}"></script>',
                         '<script>' + (root / name).read_text() + '</script>')
 

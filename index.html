@@ -52,6 +52,7 @@
  <div id="boss" hidden>
    <img src="assets/e5.webp" alt=""><b>深海霸主</b>
    <div><i></i><span></span></div>
+   <small hidden></small>
  </div>
  <div id="actions">
   <button id="tide" aria-label="怒潮击退" title="怒潮击退 (Q)">
@@ -60,6 +61,10 @@
   </button>
   <button id="book" title="元素联动与炮塔进化 (B)"><img src="assets/book.webp" alt=""><strong>元素图鉴</strong></button>
   <div id="deck"></div>
+  <button id="maps" aria-label="选择地图和首领试炼" title="选择地图和首领试炼 (M)">
+   <svg viewBox="0 0 48 42" aria-hidden="true"><path fill="#ffde85" d="M2 8L16 3L31 9L46 4V34L31 39L16 33L2 38Z"/><path fill="#cb8335" d="M16 3L31 9V39L16 33Z"/><path fill="none" stroke="#8a430c" stroke-dasharray="2 5" stroke-width="4" stroke-linecap="round" d="M8 29Q12 12 22 21T37 16"/><path stroke="#a82111" stroke-width="4" stroke-linecap="round" d="M33 10L41 18M41 10L33 18"/></svg>
+   <span></span><small>换地图</small>
+  </button>
   <button id="launch" class="gold">
    <svg viewBox="0 0 44 42"><path d="M3 6Q3 0 9 3L39 18Q44 21 39 24L9 39Q3 42 3 36Z"/></svg><span>开始战斗</span>
   </button>
@@ -74,6 +79,7 @@
 <script src="battle.js"></script>
 <script src="view.js"></script>
 <script src="motion.js"></script>
+<script src="caldera.js"></script>
 <script src="game.js"></script>
 </body>
 </html>
