@@ -26,6 +26,8 @@ function yieldText(o){
 }
 function findPanel(){
   const v=game.voyage,{scene}=v.offer,first=scene===-1,story=encounters[scene];
+  const stage=first?(game.depth?'星渊环港　／　无尽深渊':'潮汐防线　／　遗物远航'):
+    '海上奇遇　／　第 '+(game.wave-1)+' 波已守住'+(game.depth&&game.wave===6?'　·　星核 +1':'');
   const heading=first?'启航遗物':story.name;
   const intro=first?'挑选一件随船出海的遗物。集齐两件同系遗物，就能唤醒共鸣。':story.story;
   const choices=[0,1,2].map(i=>{
@@ -43,7 +45,7 @@ function findPanel(){
       '<i>'+action+'</i></button>';
   }).join('');
   return '<div class="storyHead" style="--scene:url('+artURL('scene'+(first?4:scene))+')"><div>'+
-    '<em>'+(first?'潮汐防线　／　遗物远航':'海上奇遇　／　第 '+(game.wave-1)+' 波已守住')+'</em>'+
+    '<em>'+stage+'</em>'+
     '<h1>'+heading+'</h1>'+intro+'</div></div><div class="offers">'+choices+'</div>'+
     '<div class="lootFoot"><button data-act="collection">遗物图鉴 ›</button>'+
     (first?'<span>第 2、5、8 波后将触发奇遇</span>':

@@ -117,7 +117,8 @@ function drawThreats(){
       }
       if(left<.83&&!reduced){
         const t=1-left/.83;
-        const at=u=>({x:(905-x)*(1-u),y:(234-y)*(1-u)-4*u*(1-u)*137});
+        const [sx,sy]=game.stage===abyss?[849,439]:[905,234];
+        const at=u=>({x:(sx-x)*(1-u),y:(sy-y)*(1-u)-4*u*(1-u)*137});
         const rock=at(t);
         line([at(Math.max(0,t-.1)),rock],'#ff3717ab',26);
         line([at(Math.max(0,t-.07)),rock],'#ffde41',15);

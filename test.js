@@ -1,7 +1,7 @@
 // Run with node --test test.js. The tests advance the same 60 Hz simulation as the game.
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {Battle,stages,trials,mountFrame,muzzle,mountIndex,branches,reactions,newTower,waves,road,causeway,fork,bridgeEnd,onBridge,tidePeriod,surgeLock}=require('./battle');
+const {Battle,abyssWave,bossAt,bossKind,stages,trials,mountFrame,muzzle,mountIndex,branches,reactions,newTower,waves,road,causeway,fork,bridgeEnd,onBridge,tidePeriod,surgeLock}=require('./battle');
 function finishWave(game,skill=false){
   game.start();
   for(let i=0;i<60*120&&game.state==='fight';i++){
@@ -832,10 +832,10 @@ test('pending events, redraws, curses and trial resonance survive JSON and subse
 });
 test('migrate a V6 fight with no relics, preserve settings and wait until future stops',()=>{
   const g=heroFight(1);g.timer=0;advance(g,60);
-  const old=Save.fresh();old.version=6;delete old.discovered;delete old.visited;
+  const old=Save.fresh();old.version=6;old.last='caldera';delete old.discovered;delete old.visited;
   old.mastery[1]=14;old.records.isle={wave:10,life:17};old.runs.caldera=Save.snapshot(g);
   const migrated=Save.decode(JSON.stringify(old)),copy=Save.restore(migrated.runs.caldera);
-  assert.equal(migrated.version,7);assert.deepEqual(migrated.mastery,old.mastery);
+  assert.equal(migrated.version,8);assert.deepEqual(migrated.mastery,old.mastery);
   assert.deepEqual(migrated.records,old.records);
   copy.embark();assert.equal(copy.voyage.offer,null);
   advance(copy,600);advance(g,600);
@@ -849,4 +849,237 @@ test('reject invalid V7 state before replacing the local journal',()=>{
     const raw=JSON.parse(JSON.stringify(b));alter(raw.runs.caldera.voyage);
     assert.throws(()=>Save.decode(JSON.stringify(raw)));
   }
+});
+
+function deepFight(wave=5){
+  const g=new Battle(undefined,'abyss');
+  g.recruit(0);
+  g.wave=wave;g.prepareTide();g.slots.fill(null);g.start();g.spawn=1;g.timer=30;
+  return g;
+}
+test('endless orders stay bounded and replayable, with one rotating boss every fifth wave',()=>{
+  let health=0;
+  for(let n=1;n<=150;n++){
+    const [order,delay,mult]=abyssWave(n);
+    assert.deepEqual(abyssWave(n),[order,delay,mult]);
+    assert.ok(order.length<=40&&delay>=.33&&mult>health);
+    health=mult;
+    const kinds=Array.from(order,k=>parseInt(k,12));
+    assert.ok(kinds.every(k=>Number.isInteger(k)&&k>=0&&k<12));
+    assert.deepEqual(kinds.filter(bossKind),n%5?[]:[bossAt(n)]);
+    if(n>10)assert.ok(kinds.some(k=>k>=9));
+  }
+  assert.deepEqual([1,5,6,10,11,15,16].map(bossAt),[8,8,6,6,7,7,8]);
+});
+test('star harbor undertow wets only the old lane between fork and reunion, moving the raft',()=>{
+  const g=deepFight();
+  const north=at(g,548),dock=at(g,111),exit=at(g,g.stage.high.length-45);
+  const south=at(g,520);
+  Object.assign(south,{route:g.stage.low},g.stage.low[520]);
+  g.setTide(true,7);
+  assert.equal(south.wet,3);assert.equal(south.slow,2);
+  assert.deepEqual([dock.wet,north.wet,exit.wet],[0,0,0]);
+  advance(g,90);
+  assert.equal(g.pads[2].x,g.stage.raftHigh.x);
+  assert.equal(south.route,g.stage.low);
+  assert.equal(dock.route,g.stage.high);
+});
+test('crystal shields break once and feed only excess damage to health, with elite scoring',()=>{
+  const g=deepFight(13),guard=at(g,460,9);
+  let cracks=0;
+  g.emit=event=>{if(event==='crack')cracks++};
+  assert.equal(g.boss,undefined);
+  assert.equal(guard.shield,Math.round(guard.max*.4));
+  g.damage(guard,40,'cannon');assert.equal(guard.hp,guard.max);
+  roundtrip(g);
+  g.damage(guard,guard.shield+17,'cannon');assert.equal(guard.hp,guard.max-17);
+  g.damage(guard,guard.max,'hero');g.damage(guard,20,'hero');
+  assert.equal(cracks,1);assert.equal(g.depth.elites,1);assert.equal(g.depth.score,48);
+});
+test('priest pulses heal neighbors, half for bosses, without self-heal, revival or overheal',()=>{
+  const g=deepFight(),priest=at(g,600,10),boss=at(g,630,8),near=at(g,612,9);
+  const far=at(g,1200),dead=at(g,625),full=at(g,626);
+  for(const e of [priest,boss,near,far])e.hp=e.max*.5;
+  full.hp--;dead.hp=0;priest.pulse=.01;advance(g,1);
+  assert.equal(priest.hp,priest.max*.5);
+  assert.equal(boss.hp,boss.max*.5+boss.max*.04);
+  assert.equal(near.hp,near.max*.5+near.max*.08);
+  assert.equal(far.hp,far.max*.5);assert.equal(full.hp,full.max);assert.equal(dead.hp,0);
+  roundtrip(g);
+});
+test('eel burst is a normal enemy ability, can be stopped and resumes exactly after save',()=>{
+  const g=deepFight(21),eel=at(g,480,11);
+  eel.pulse=.01;advance(g,1);
+  assert.ok(eel.s>480+eel.speed*2/60);
+  assert.equal(g.boss,undefined);
+  const copy=roundtrip(g);
+  for(const battle of [g,copy]){
+    battle.immobilize(battle.enemies[0],'stun',1);
+    advance(battle,10);
+  }
+  assert.equal(eel.burst,0);
+  assert.deepEqual(Save.snapshot(g),Save.snapshot(copy));
+});
+function castingGate(){
+  const g=deepFight(),e=at(g,351,8);
+  e.nextCast=0;advance(g,12);
+  assert.equal(e.s,351);
+  assert.equal(e.cast.gate,679);
+  return g;
+}
+test('portal telegraphs are tied to the chosen lane and resume into a single warp',()=>{
+  const g=castingGate(),copy=roundtrip(g);
+  let warps=0;g.emit=name=>{if(name==='warp')warps++};
+  for(const sim of [g,copy]){
+    sim.setTide(true,7);advance(sim,151);
+    assert.equal(sim.boss.s,351);
+    advance(sim,10);
+    assert.equal(sim.boss.cast,null);
+    assert.ok(sim.boss.s>=679&&sim.boss.s<690);
+    assert.equal(sim.boss.route,sim.stage.high);
+  }
+  assert.equal(warps,1);
+  assert.deepEqual(Save.snapshot(g),Save.snapshot(copy));
+});
+test('landing at the gate seals it, while an airborne or downed hero cannot',()=>{
+  const g=castingGate(),e=g.boss;
+  assert.ok(g.hero.move(g,e.route[e.cast.gate]));
+  advance(g,3);assert.ok(e.cast&&g.hero.jump);
+  const copy=roundtrip(g);
+  for(let i=0;i<50;i++){
+    if(e.cast)g.hero.move(g,e.route[e.cast.gate]);
+    advance(g,1);
+  }
+  advance(copy,50);
+  assert.equal(e.cast,null);assert.ok(e.stun>0);assert.equal(e.s,351);
+  assert.deepEqual(Save.snapshot(g),Save.snapshot(copy));
+  const h=castingGate();Object.assign(h.hero,h.boss.route[h.boss.cast.gate],{down:6,hp:0});
+  advance(h,168);assert.ok(h.boss.s>=679);
+});
+test('surge or anchor knockback interrupt a portal before the boss can change lanes',()=>{
+  for(const act of [g=>g.surge(),g=>g.hero.cast(g)]){
+    const g=castingGate();assert.ok(act(g));advance(g,1);
+    assert.equal(g.boss.cast,null);assert.ok(g.boss.stun>0);
+    advance(g,174);assert.ok(g.boss.s<500);
+  }
+});
+test('forge spends cores before coins, stacks bonuses, clamps cooldown and restricts repair',()=>{
+  const g=new Battle(undefined,'abyss'),d=g.depth,t=g.slots[1],base=g.stats(t);
+  g.recruit(1);g.wave=11;g.prepareTide();d.cores=2;
+  assert.equal(d.forge(g,3),false);g.life=19;
+  assert.ok(d.forge(g,3));assert.equal(g.life,20);assert.equal(d.cores,2);
+  assert.equal(g.gold,165);assert.equal(d.price(3),210);
+  assert.ok(d.forge(g,0));assert.ok(d.forge(g,1));
+  assert.equal(g.stats(t).dmg,Math.round(base.dmg*1.15));
+  assert.equal(g.stats(t).delay,base.delay/1.1);
+  assert.equal(d.price(0),260);assert.equal(d.forge(g,1),false);
+  assert.equal(d.forge(g,-1),false);assert.equal(d.forge(g,1.2),false);
+  g.gold=10000;g.boons.add(4);g.skill=14;
+  for(let i=0;i<7;i++)assert.ok(d.forge(g,2));
+  assert.equal(g.cooldown,8);assert.equal(g.skill,8);
+  roundtrip(g);
+  g.start();assert.equal(d.forge(g,0),false);
+  const e=at(g,611,2);g.damage(e,100,'hero');assert.equal(e.hp,e.max-310);
+});
+test('both campaigns can carry a winning loadout once without copying transient locks or references',()=>{
+  for(const map of ['isle','caldera']){
+    const g=new Battle(undefined,map),next=new Battle(undefined,'abyss');
+    g.recruit(1);g.embark();g.voyage.take(g,0);g.hero.xp=178;g.hero.specialize(1);
+    g.upgrade(1);g.upgrade(1,2);g.boons.add(6);g.life=17;
+    assert.equal(next.descend(g),false);
+    g.wave=10;g.state='won';g.slots[1].lock=121;g.slots[1].charge=2;
+    assert.ok(next.descend(g));
+    assert.equal(next.descend(g),false);
+    assert.equal(next.wave,11);assert.equal(next.life,17);assert.equal(next.gold,g.gold);
+    assert.equal(next.hero.xp,178);assert.equal(next.hero.path,1);assert.equal(next.recruit(0),false);
+    assert.equal(next.slots[1].branch,2);assert.equal(next.slots[1].lock,undefined);
+    assert.notEqual(next.slots[1],g.slots[1]);assert.notEqual(next.boons,g.boons);
+    assert.deepEqual(next.voyage.owned,g.voyage.owned);assert.notEqual(next.voyage.owned,g.voyage.owned);
+    assert.equal(next.depth.score,0);assert.equal(next.depth.cores,2);roundtrip(next);
+  }
+});
+test('siren trial punishes ignoring all gates and is winnable by either counter without buying towers',()=>{
+  for(const strat of ['wait','jump','surge']){
+    let jumps=0,warps=0;
+    const g=new Battle(name=>{if(name==='seal')jumps++;if(name==='warp')warps++},'abyss',8);
+    assert.equal(g.depth,undefined);assert.equal(Save.key(g),'trial8');
+    g.recruit(0);g.embark();g.start();
+    for(let i=0;i<3600&&g.state==='fight';i++){
+      if(g.boss?.cast){
+        if(strat==='jump'&&!g.hero.jump)g.hero.move(g,g.boss.route[g.boss.cast.gate]);
+        if(strat==='surge')g.surge();
+      }
+      g.tick(1/60);
+    }
+    if(strat==='wait'){
+      assert.equal(g.state,'lost');assert.ok(warps>0);
+    }else{
+      assert.equal(g.state,'won');assert.equal(g.life,20);
+      if(strat==='jump')assert.ok(jumps>0);
+      const b=Save.fresh();Save.award(b,g);assert.deepEqual(b.wins,[8]);assert.equal(b.deepest,0);
+    }
+  }
+});
+test('25 full waves cross the old victory, kill and XP limits, earning exactly five cores',t=>{
+  t.mock.method(Math,'random',()=>.36);
+  const b=Save.fresh(),g=new Battle(undefined,'abyss');
+  g.recruit(0);g.embark();
+  for(let wave=1;wave<=25;wave++){
+    if(g.state==='pick')g.choose(g.choices[0]);
+    if(g.voyage.offer)assert.ok(g.voyage.take(g,0));
+    if(g.hero.canSpec)g.hero.specialize(0);
+    for(const [i,type] of [[2,3],[0,2],[3,2],[6,2],[5,3],[7,3]])g.build(i,type);
+    for(const i of [2,1,0,3,6,5,4,7]){
+      const tower=g.slots[i];
+      if(tower?.level===1)g.upgrade(i);
+      if(tower?.level===2)g.upgrade(i,i%3);
+    }
+    if(wave>8){
+      let i=g.depth.ranks[0]>g.depth.ranks[1]?1:0;
+      while(g.depth.forge(g,i))i=1-i;
+    }
+    const cores=g.depth.cores;
+    g.start();
+    for(let j=0;j<5400&&g.state==='fight';j++){
+      if(g.boss?.cast||g.enemies.some(e=>e.s>1280))g.surge();
+      if(g.enemies.length>3||g.boss)g.hero.cast(g);
+      g.tick(1/60);
+      if(wave===25&&j===470)roundtrip(g);
+    }
+    assert.equal(g.wave,wave+1);
+    assert.equal(g.depth.cores,cores+Number(wave%5===0));
+    assert.equal(g.state,[3,6,9].includes(wave)?'pick':'ready');
+    Save.award(b,g);
+  }
+  assert.ok(g.kills>550&&g.hero.xp>550&&g.depth.elites>20);
+  assert.equal(b.deepest,25);assert.equal(b.highScore,g.depth.score);
+  assert.deepEqual(b.records.isle,{wave:0,life:0});
+  assert.equal(g.voyage.owned.length,4);assert.equal(g.boons.size,3);
+  const copy=roundtrip(g);assert.deepEqual(copy.formation,g.formation);
+});
+test('V7 migration preserves records, relic drafts and independent trial slots',()=>{
+  const old=Save.fresh();old.version=7;delete old.deepest;delete old.highScore;
+  old.last='caldera';old.discovered=[0,3,11];old.visited=[1,5];old.wins=[5,6];
+  old.runs.caldera=Save.snapshot(voyageGame());
+  old.runs.trial7=Save.snapshot(heroFight(2,7));
+  const saved=Save.decode(JSON.stringify(old));
+  assert.deepEqual(saved,{...old,version:8,deepest:0,highScore:0});
+});
+test('invalid abyss records, ranks, gates and elite timers are rejected at import',()=>{
+  const g=castingGate(),book=Save.fresh();at(g,568,11);
+  book.runs.abyss=Save.snapshot(g);
+  for(const mutate of [s=>s.depth.score=-1,s=>s.depth.cores=1,s=>s.depth.ranks=[0,0,-1],
+    s=>s.depth.ranks=[1],s=>s.depth.repairs=-1,s=>s.enemies[0].cast.gate=20000,
+    s=>s.enemies[0].cast.duration=0,s=>s.enemies[0].cast.left=3,
+    s=>s.enemies[1].pulse=-1,s=>s.enemies[1].burst=100,s=>s.wave=0,s=>s.map='isle']){
+    const raw=JSON.parse(JSON.stringify(book));mutate(raw.runs.abyss);
+    assert.throws(()=>Save.decode(JSON.stringify(raw)));
+  }
+  book.highScore=-1;assert.throws(()=>Save.decode(JSON.stringify(book)));
+});
+test('late boss health and damage remain finite and survive a checkpoint',()=>{
+  const g=deepFight(90),e=at(g,610,bossAt(90),g.formation[2]);
+  assert.ok(e.max>1e8);
+  g.damage(e,e.max*.25,'hero');
+  assert.equal(roundtrip(g).boss.hp,e.hp);
 });

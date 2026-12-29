@@ -28,7 +28,7 @@ function caption(type,e,data){
   const active=fx.filter(f=>(f.type==='damage'||f.type==='combo')&&f.time/f.ttl<.85);
   const y=e.y-e.size*(e.kind===0?.86:1)-(combo?64:21);
   const row=Math.max(y,((game.stage.id==='isle'&&e.x>590&&e.x<1080&&!$('boss').hidden?220:156)-oy)/ys);
-  if(!combo&&e.kind<5&&active.filter(f=>f.type==='damage'&&Math.abs(e.x-f.x)<115&&Math.abs(row-f.y)<85).length>=2)return;
+  if(!combo&&!bossKind(e.kind)&&active.filter(f=>f.type==='damage'&&Math.abs(e.x-f.x)<115&&Math.abs(row-f.y)<85).length>=2)return;
   for(const dx of [0,-66,66,-121,121]){
     const x=e.x+dx;
     if(x<35||x>1635)continue;
@@ -39,7 +39,7 @@ function caption(type,e,data){
 }
 function hitFeedback(e,amount,{source,from}){
   const dx=from?e.x-from.x:-1,dy=from?e.y-from.y:0,d=Math.hypot(dx,dy)||1;
-  const force=(source==='cannon'?10:source==='venom'?4:6)*(e.kind>=5?.45:1);
+  const force=(source==='cannon'?10:source==='venom'?4:6)*(bossKind(e.kind)?.45:1);
   const prev=hits.get(e),fresh=prev&&game.clock-prev.time<.07;
   const color=hitColors[source];
   hits.set(e,{time:game.clock,dx:fresh?prev.dx:force*dx/d,dy:fresh?prev.dy:force*dy/d,
@@ -54,15 +54,15 @@ function hitFeedback(e,amount,{source,from}){
 }
 function drawBody(e){
   const {kind,size:w}=e,hit=hits.get(e);
-  const phase=e.s*[.133,.112,.069,.101,.055,.048,.047,.053][kind]+e.id*2;
-  const step=Math.sin(phase),lift=[4,9,2,6,7,4,6,5][kind];
-  const bob=kind===4||kind===6?12+step*lift:Math.abs(step)*lift;
+  const phase=e.s*[.133,.112,.069,.101,.055,.048,.047,.053,.048,.118,.062,.147][kind]+e.id*2;
+  const step=Math.sin(phase),lift=[4,9,2,6,7,4,6,5,10,5,8,6][kind];
+  const bob=[4,6,8,10].includes(kind)?12+step*lift:Math.abs(step)*lift;
   const t=hit?(game.clock-hit.time)/.24:1;
   const jolt=t>=1||reduced||e.frozen?0:Math.sin(t*5.6)*Math.pow(1-t,2)*2.45;
   const dx=jolt?hit.dx*jolt:0,dy=jolt?hit.dy*jolt:0;
   ctx.save();
   ctx.translate(e.x+dx,e.y+5-bob+dy-Math.abs(jolt)*3);
-  ctx.rotate([.099,.13,.055,.085,.09,.044,.076,.05][kind]*Math.cos(phase)+dx*.012);
+  ctx.rotate([.099,.13,.055,.085,.09,.044,.076,.05,.06,.08,.087,.12][kind]*Math.cos(phase)+dx*.012);
   if(e.flash&&hit&&!reduced)ctx.filter='brightness('+(1+e.flash*9)+')';
   imageAt('e'+kind,0,0,w);
   ctx.restore();
@@ -247,7 +247,7 @@ function drawImpact(f,t){
       ellipse(0,0,r*.39,r*.67,'#ffffad');
     }
   }else if(f.type==='fall'){
-    const boss=f.kind>=5;
+    const boss=bossKind(f.kind);
     ctx.globalAlpha*=(1-t*t);
     ctx.translate(f.sign*t*(boss?94:53),t*f.w-4*t*(1-t)*(boss?179:75));
     ctx.rotate(t*f.sign*(boss?1.7:3.2));

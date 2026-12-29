@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
-<title>潮汐防线 · 遗物远航</title>
+<title>潮汐防线 · 无尽深渊</title>
 <link rel="icon" href="assets/i2.webp">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -19,7 +19,7 @@
   <div id="dashboard">
    <button id="wave" title="波次情报" aria-label="查看波次情报">
     <img src="assets/i3.webp" alt="">
-    <div>波次 <b id="count">1</b><small>/ 10</small></div>
+    <div><span id="mode">波次</span> <b id="count">1</b><small>/ 10</small></div>
     <div id="segments"></div>
    </button>
    <button id="forecast" title="查看潮汐预报">
@@ -55,6 +55,7 @@
    <div><i></i><span></span></div>
    <small hidden></small>
  </div>
+ <button id="forge" title="深渊星炉 (G)" hidden><b>深渊星炉</b><small></small><kbd>G</kbd></button>
  <div id="actions">
   <button id="tide" aria-label="怒潮击退" title="怒潮击退 (Q)">
    <span class="orb"><img src="assets/i2.webp" alt=""><i id="cooldown"></i></span>
@@ -86,6 +87,7 @@
 <input type="file" id="file" accept="application/json,.json" hidden>
 <script src="heroes.js"></script>
 <script src="voyage.js"></script>
+<script src="abyss.js"></script>
 <script src="battle.js"></script>
 <script src="save.js"></script>
 <script src="view.js"></script>
@@ -94,6 +96,7 @@
 <script src="crew-ui.js"></script>
 <script src="journal.js"></script>
 <script src="treasure-ui.js"></script>
+<script src="abyss-view.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

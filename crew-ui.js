@@ -27,7 +27,7 @@ function heroHUD(){
     e.title=h.info.skill+' (E) · '+h.info.action;
     $('actions').style.setProperty('--hero',h.info.color);
   }
-  m.querySelector('strong').textContent=h.down?'休整 '+Math.ceil(h.down):h.canSpec?'可专精 ↑':!game.clock?'选英雄':'英雄 Lv.'+h.level;
+  m.querySelector('strong').textContent=h.down?'休整 '+Math.ceil(h.down):h.canSpec?'可专精 ↑':game.canRecruit?'选英雄':'英雄 Lv.'+h.level;
   m.classList.toggle('shine',h.canSpec);
   m.querySelector('em').style.width=h.hp/h.max*100+'%';
   const inRange=h.id!==2||h.coverage(game)>0;
@@ -40,7 +40,7 @@ function heroHUD(){
 function totalWaves(){return journal.mastery.reduce((a,b)=>a+b,0)}
 function available(id){return !!game.trial||totalWaves()>=roster[id].unlock}
 function crewPanel(id,btn,row){
-  const h=game.hero,r=roster[id],active=h.id===id,locked=game.clock>0;
+  const h=game.hero,r=roster[id],active=h.id===id,locked=!game.canRecruit;
   const portrait=(v,i)=>'<button data-act="crew'+i+'" style="--accent:'+v.color+'" class="portrait'+(id===i?' chosen':'')+'">'+
     '<img src="'+artURL('h'+i)+'" alt=""><strong>'+v.name+'</strong><small>'+v.role+'</small>'+
     '<em>'+(h.id===i?'出战中':!available(i)?'再守 '+(v.unlock-totalWaves())+' 波':'熟练 '+journal.mastery[i])+'</em></button>';

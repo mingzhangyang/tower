@@ -1,6 +1,6 @@
 // Heroes share the enemies' ground coordinate system. Only simulation time
 // advances their travel, attacks, recovery and fields.
-function makeHeroes(dist){
+function makeHeroes(dist,bossKind){
   const roster=[
     {name:'铁锚船长',role:'前排 · 控场',skill:'深海重锚',color:'#ffcd57',cd:15,hp:370,range:123,power:27,delay:1,unlock:0,
       action:'向最前方的敌群掷锚，造成范围伤害、回拉和 2 秒眩晕。',
@@ -65,6 +65,7 @@ function makeHeroes(dist){
     move(g,p){
       const to=landing(g.stage,p);
       if(!to||this.down||!['fight','ready'].includes(g.state))return false;
+      if(this.jump&&dist(this.jump.to,to)<5)return true;
       const from={x:this.x,y:this.y};
       this.face=to.x>=from.x?1:-1;
       this.jump=null;this.holding=[];
@@ -89,7 +90,7 @@ function makeHeroes(dist){
           if(this.path===1)this.hp=Math.min(this.max,this.hp+this.max/2);
           for(const e of foes)if(dist(e,target)<radius){
             g.immobilize(e,'stun',2);
-            const pull=(this.path===0?235:115)*(e.kind>=5?.35:1);
+            const pull=(this.path===0?235:115)*(bossKind(e.kind)?.35:1);
             e.back=Math.min(e.s,Math.max(pull,e.push>0?e.back*e.push/.7:0));
             e.push=.7;
             g.damage(e,this.power*3,'hero',this);
@@ -109,7 +110,7 @@ function makeHeroes(dist){
           for(const e of foes.slice(0,this.path===0?2:1)){
             g.emit('blink',this,e);
             this.x=e.x;this.y=e.y;
-            const harm=e.kind>=5?this.power*7:e.hp<=e.max*.35?e.hp:this.power*4;
+            const harm=bossKind(e.kind)?this.power*7:e.hp<=e.max*.35?e.hp:this.power*4;
             g.damage(e,harm,'hero',this);
             if(this.path===1&&e.hp<=0)this.recharge(8);
           }
@@ -138,7 +139,7 @@ function makeHeroes(dist){
         if(this.path===0&&!e.freezeCD){
           g.immobilize(e,'frozen',1);e.freezeCD=3;g.react(e,'freeze');
         }
-        if(this.path===1)g.shock(e,this.power*.56,z);
+        if(this.path===1)g.shock(e,this.power*.56,z,'hero');
         else g.damage(e,this.power*.64,'hero',z);
       }
       if(z.timer<=0)z.timer+=.75;
@@ -178,7 +179,7 @@ function makeHeroes(dist){
         .slice(0,this.id===0?2:1);
       this.holding=blocked.map(e=>e.id);
       for(const e of blocked)if(!e.stun&&!e.frozen&&!e.cast){
-        this.hp-=dt*(15+g.wave*2)*(this.id===0?.65:1)*(e.kind>=5?2.5:1);
+        this.hp-=dt*(15+g.wave*2)*(this.id===0?.65:1)*(bossKind(e.kind)?2.5:1);
       }
       if(this.hp<=0){
         this.holding=[];this.hp=this.boost=0;this.down=8;g.emit('fallen',this);

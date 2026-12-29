@@ -188,7 +188,7 @@ h1{font-size:44px;margin:0 0 15px;color:#ffdf65;text-shadow:0 4px 0 #7b3a16}
 .caldera #boss{left:54%;top:calc(50% - 72px);width:393px}
 .caldera #boss small{border-radius:0 0 15px 15px;padding:5px 13px;font-size:20px}
 .caldera #boss:not([hidden])~#notify{top:calc(50% + 34px);font-size:21px;padding:7px 14px}
-#dialog.atlas{width:1032px;padding:22px 34px 33px}
+#dialog.atlas{width:1300px;max-width:1300px;padding:22px 34px 33px}
 .islands,.duels{display:grid;grid-template-columns:repeat(2,1fr);gap:22px}
 .island,.duel{border:3px solid #5581ab;border-radius:19px;overflow:hidden;background:linear-gradient(#1d476e,#071e37);box-shadow:0 6px 0 #091d34;text-align:left;display:block}
 .island.here,.island:hover,.duel:hover{border-color:#ffda60}
@@ -346,3 +346,51 @@ h1{font-size:44px;margin:0 0 15px;color:#ffdf65;text-shadow:0 4px 0 #7b3a16}
 .storyPage section{font-size:22px;line-height:1.4}
 .storyPage section>div{font-size:21px;background:#0923419e;border-radius:14px;margin-top:10px;padding:8px 16px}
 #dialog .storyPage p{margin-bottom:15px}
+
+/* Starfall Harbor */
+#forge{position:absolute;left:850px;translate:-50% -50%;flex-direction:column;min-width:172px;min-height:94px;color:#f9faff;font-size:23px;border:3px solid #ffda78;border-radius:48% / 56%;background:radial-gradient(ellipse at center,#282566,#111234 80%);box-shadow:0 0 0 4px #0d1f55,0 0 0 7px #92e3ffad,inset 0 0 16px #6996ff,0 0 32px 4px #5bf4ffcc}
+#forge b{font-size:25px;color:#ffe78c;text-shadow:0 3px 0 #542850;letter-spacing:1px}
+#forge small{font-size:21px;color:#9aecff;margin-top:3px}
+#forge kbd{left:-9px;top:-4px}
+#forge.lit{box-shadow:0 0 0 4px #481858,0 0 0 7px #ffce65,inset 0 0 25px #883890,0 0 30px 5px #ffe459}
+#game:has(#overlay:not([hidden])) #forge{filter:blur(5px)}
+.deep #wave small{font-size:32px}
+.deep #segments:has(>i:nth-child(5):last-child) i{width:32px}
+.deep #boss:not([hidden])~#forge{display:none}
+.deep #boss{left:53%;width:354px;top:calc(50% - 65px);border-color:#ffb0fc;background:linear-gradient(#512681,#291441)}
+.deep #boss i{background:linear-gradient(#ffb8fc,#e849bf 43%,#9730bc)}
+.deep #boss small{top:45px;font-size:20px;padding:5px 11px}
+.deep #boss:not([hidden])~#notify{top:calc(50% + 48px);font-size:21px;padding:5px 13px}
+.deep #maps{border-color:#fcaeff;background:linear-gradient(#4a4598,#1e275b)}
+.islands{grid-template-columns:repeat(3,1fr)}
+.island img{aspect-ratio:1.7}
+.island small{font-size:19px}
+.island em{bottom:40px;font-size:20px;padding:4px 9px}
+.island:first-child{background:linear-gradient(#5e2d93,#261e57)}
+.duels{grid-template-columns:repeat(4,1fr)}
+.duel{padding-left:114px}
+.duel img{width:105px}
+.duel b{font-size:25px}
+.duel span{font-size:18px}
+#dialog.forge{width:1140px;max-width:1140px;padding:23px 32px 33px;border-color:#ffc978;background:radial-gradient(ellipse at top,#533680,#1c2851 55%,#071d3e)}
+.forge h1{margin-bottom:8px}
+.forgeStats{font-size:24px;color:#c7edff}
+.prints{display:grid;grid-template-columns:repeat(3,1fr);gap:19px;margin:18px auto 16px}
+.blueprint{border:3px solid #ffb65f;border-radius:24px;background:radial-gradient(ellipse at 50% 17%,#b44e19,#35223a 48%,#101f3d);height:337px;box-shadow:inset 0 0 0 3px #10233b,0 6px 0 #0a112a;flex-direction:column;gap:5px}
+.blueprint:nth-child(2){background:radial-gradient(ellipse at 50% 17%,#2c93ae,#102e55 56%,#101f3d);border-color:#7ce5ff}
+.blueprint:last-child{background:radial-gradient(ellipse at 50% 17%,#9351b4,#34245c 50%,#101f3d);border-color:#dc89ff}
+.blueprint b{position:absolute;top:13px;left:0;font-size:21px;background:#0a1738dd;padding:2px 13px;border-radius:0 14px 14px 0}
+.blueprint strong{font-size:30px;line-height:1.28;color:#ffecb9}
+.blueprint small{font-size:20px;color:#b6dfff}
+.blueprint img{height:115px;width:136px;filter:drop-shadow(0 6px 5px #05021e8a)}
+.blueprint em{display:flex;align-items:center;justify-content:center;gap:8px;font-style:normal;margin-top:7px;min-width:151px;background:linear-gradient(#fff396,#ffa52b);box-shadow:0 4px 0 #944316;border-radius:16px;color:#4a210c;text-shadow:0 1px 0 #ffe690;padding:4px 14px}
+#dialog.forge button:disabled{opacity:.75;filter:saturate(.55);transform:none;cursor:default}
+.forgeTip{font-size:22px;color:#daeeff}
+.nextLord{display:flex;text-align:left;align-items:center;padding:5px 22px;border:2px solid #9559be;background:linear-gradient(115deg,#462378,#0b2141);border-radius:21px;gap:23px;font-size:22px}
+.nextLord b{font-size:26px}
+.nextLord img{width:120px;height:103px;filter:drop-shadow(0 5px 3px #070f32)}
+.abyRoster{display:grid;grid-template-columns:repeat(4,1fr);gap:13px;margin:15px 0}
+.abyUnit{display:flex;flex-direction:column;align-items:center;background:#061e3f9e;padding:8px 7px;border-radius:17px;font-size:21px;line-height:1.25}
+.abyUnit img{width:88px;height:80px}
+.abyUnit span{font-size:18px;color:#e6f3ff;margin-top:4px}
+.abyUnit.empty{opacity:.5}

@@ -4,7 +4,7 @@ const sprites={};
 const artURL=id=>window.inlineArt?.[id] || 'assets/'+id+'.webp';
 function loadArt(){
   const variants=branches.flatMap((row,type)=>row.map((_,branch)=>towerIcon({type,branch})));
-  return Promise.all([...relics.map(r=>'r'+r.id),...roster.flatMap((_,i)=>['h'+i,'k'+i]),...variants,'bases',...Array.from({length:7},(_,i)=>'mount'+i),'isle','caldera','inlet',...Array.from({length:8},(_,i)=>'e'+i),'t0','t1','t2','t3','i0','i1','i2','i3'].map(id=>{
+  return Promise.all([...relics.map(r=>'r'+r.id),...roster.flatMap((_,i)=>['h'+i,'k'+i]),...variants,'bases',...Array.from({length:7},(_,i)=>'mount'+i),'isle','caldera','abyss','inlet',...Array.from({length:12},(_,i)=>'e'+i),'t0','t1','t2','t3','i0','i1','i2','i3'].map(id=>{
     const img=sprites[id]=new Image();
     img.src=artURL(id);return img.decode();
   }));
@@ -94,6 +94,7 @@ function scenery(){
     let t=Math.sin(j+now*(1+j%4*.5));
     if(t>.65)star(x+Math.sin(now+j)*5,y, (t-.65)*21,'#ffffffdb');
   }
+  if(id==='abyss')return;
   const volcano=id==='caldera';
   glow(volcano?1576:1593,volcano?229:185,84+8*Math.sin(now*2),'#fff595bd');
   for(let [x,y] of chests){
@@ -286,7 +287,8 @@ function enemy(e){
   ellipse(x,y,w*.28,w*.1,'#4a261b4d');
   if(e.slow)ellipse(x,y,w*.47,w*.24,'#26baff66','#cdfaff',2.6);
   if(e.wet)ellipse(x,y,w*.5,w*.26,null,'#269eff',4);
-  if(kind>=6)bossAura(e);
+  if(kind===6||kind===7)bossAura(e);
+  if(kind>=8)drawDeepEnemy(e);
   drawBody(e);
   if(game.tide.high&&onBridge(e)){
     const r=w*.43;
@@ -326,8 +328,11 @@ function enemy(e){
       ellipse(x+Math.sin(j*4+e.id)*w*.39,y-w*t,5-t*3,5-t*3,'#adff25','#489300',1)
     }
   }
-  let width=kind>=5?114:47,top=y-w*(kind===0?.86:1)-10;
+  let width=bossKind(kind)?114:kind>8?64:47,top=y-w*(kind===0?.86:1)-10;
   ctx.fillStyle='#1c2436';ctx.beginPath();ctx.roundRect(x-width/2-2,top-2,width+4,11,4);ctx.fill();
+  if(e.shield){
+    ctx.fillStyle='#ffda46';ctx.fillRect(x-width/2,top-7,width*e.shield/Math.round(e.max*.4),5);
+  }
   let pct=Math.max(0,e.hp/e.max);
   const hit=hits.get(e);
   if(hit&&game.clock-hit.time<.38){
@@ -339,7 +344,9 @@ function enemy(e){
 function effectArt(f){
   const t=f.time/f.ttl,{x,y,color}=f;
   ctx.save();ctx.globalAlpha=Math.min(1,1.6*(1-t));
-  if(f.type==='spark'){
+  if(f.type==='recede')drawRecede(f,t);
+  else if(f.type==='tether')line([{x,y:y-28},f.to],'#6bffb6',5);
+  else if(f.type==='spark'){
     star(x+f.vx*f.time,y+f.vy*f.time+190*f.time*f.time,f.size*(1-t*.8),color);
   }else if(f.type==='ring'){
     const r=f.radius*Math.sqrt(t);
@@ -418,7 +425,7 @@ function render(dt){
   camera();
   shake=Math.max(0,shake-dt*35);
   scenery();
-  if(game.stage.id==='isle')drawInlet();else drawCaldera();
+  if(game.stage.id==='isle')drawInlet();else if(game.stage===abyss)drawAbyss();else drawCaldera();
   drawRaft();
   trail();
   const focus=drag?.active?hover:selected!==null?selected:hover;
@@ -447,7 +454,7 @@ function render(dt){
   game.pads.forEach((p,i)=>padArt(i));
   if(game.wire)cable(game.wire.a,game.wire.b,false);
   if(drag?.active&&drag.slot!=null)cable(game.pads[drag.slot],hover===null?drag.pos:game.pads[hover],true);
-  let objects=game.enemies.map(e=>({y:e.kind>=6?e.y+55:e.y,draw:()=>enemy(e)}));
+  let objects=game.enemies.map(e=>({y:bossKind(e.kind)?e.y+55:e.y,draw:()=>enemy(e)}));
   game.slots.forEach((t,i)=>{
     if(t)objects.push({y:game.pads[i].y,draw:()=>turret(game.pads[i],t,drag?.active&&drag.slot===i)});
   });
@@ -456,7 +463,7 @@ function render(dt){
   if(drag?.active&&!drag.hero){
     turret(hover===null?drag.pos:game.pads[hover],drag.slot!=null?game.slots[drag.slot]:newTower(buy),true)
   }else if(buy!==null&&hover!==null&&!game.slots[hover])turret(game.pads[hover],newTower(buy),true);
-  if(game.stage.id==='caldera')drawThreats();
+  if(game.stage.id!=='isle')drawThreats();
   game.shots.forEach(shot);
   const rate=game.state==='fight'?Math.sqrt(speed):1;
   fx=fx.filter(f=>(f.time+=dt*rate)<f.ttl);
@@ -467,5 +474,6 @@ function render(dt){
     else effectArt(f);
   }
   labels.forEach(effectArt);
+  if(game.stage===abyss)drawGate();
   ctx.restore();
 }
