@@ -3,7 +3,7 @@
 let reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,numbers=true;
 let shake=0,stopTime=0,slowTime=0,lastStop=-1;
 const hits=new WeakMap();
-const hitColors={hero:'#ffe989',cannon:'#ffdb72',venom:'#afff52',ice:'#8dffff',shock:'#f9b6ff',
+const hitColors={relic:'#fff19d',hero:'#ffe989',cannon:'#ffdb72',venom:'#afff52',ice:'#8dffff',shock:'#f9b6ff',
   ignite:'#ffba44',shatter:'#acffff',wave:'#87edff'};
 function resetCamera(){
   shake=stopTime=slowTime=0;lastStop=-1;

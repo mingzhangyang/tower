@@ -88,6 +88,9 @@ function lightning(points,key){
 }
 function onEvent(name,p,v,detail){
   if(['start','clear','end','gift'].includes(name))logProgress(name,p);
+  if(name==='treasure'){discover(p,v);return}
+  if(name==='resonate'){resonate(p);return}
+  if(name==='relic'){relicEffect(p,v);return}
   if(name==='hit'){
     hitFeedback(p,v,detail);
   }else if(name==='vent'){
@@ -205,10 +208,12 @@ function onEvent(name,p,v,detail){
       5:'破浪鲸将来袭！蓄力时可用怒潮打断',
       10:'熔甲蟹皇来袭！用潮湿破甲，拖走被锁定的塔'
     });
-    notify(warnings[game.wave]||'第 '+game.wave+' 波来袭',1900);
+    const wind=game.voyage.wind;
+    notify(wind?'第 '+game.wave+' 波 · '+winds[wind].join(' · '):warnings[game.wave]||'第 '+game.wave+' 波来袭',2100);
   }else if(name==='clear'){
     clearSelection();tone(455,1300,.43,.13);
     if(game.state==='pick')show('pick');
+    else if(game.voyage.offer)openTreasure();
     else{
       const unlock=roster.find(r=>r.unlock===totalWaves());
       notify('守住第 '+(game.wave-1)+' 波 · +'+p+' 金币'+(unlock?'　解锁 '+unlock.name:game.hero.canSpec?'　点头像选择专精':''),2900);
@@ -277,6 +282,7 @@ function surge(){
 }
 function launch(){
   if(game.state!=='ready')return;
+  if(game.voyage.offer)return openTreasure(true);
   clearSelection();game.start();sync();
 }
 function faster(){
@@ -306,7 +312,7 @@ function tideText(){
 }
 function sync(){
   if(game.state==='ready')saveNow();
-  heroHUD();
+  heroHUD();treasureHUD();
   const boss=game.boss;
   $('boss').hidden=!boss;
   if(boss){
@@ -357,6 +363,7 @@ function reset(map=game?.stage.id||'caldera',trial=game?.trial||0,run=null){
   clearSelection();speed=1;$('speed').querySelector('span').textContent='1×';
   game=run?Save.restore(run,onEvent):new Battle(onEvent,map,trial);
   if(!run)game.recruit(0);
+  game.embark();sailAfterPick=false;inspected=game.voyage.owned[0]??0;
   $('game').classList.toggle('caldera',game.stage.id==='caldera');
   $('maps').querySelector('span').textContent=trial?beasts[trial].name:game.stage.name;
   $('water').style.backgroundImage='url("'+artURL(game.stage.id)+'")';
@@ -364,6 +371,7 @@ function reset(map=game?.stage.id||'caldera',trial=game?.trial||0,run=null){
   fx=[];resetCamera();finale=acc=hudTime=0;show('');sync();
   if(game.state==='fight')show('pause');
   else if(game.state==='pick')show('pick');
+  else if(game.voyage.offer?.scene>=0)openTreasure();
   else if(!storageOK)notify('浏览器存档不可用 · 可在设置的航海日志里手动导出',3500);
   else if(run&&(game.clock||game.modified))notify('已恢复 · '+game.stage.name+' 第 '+game.wave+' 波');
   else if(trial)notify(beasts[trial].name+' · '+beasts[trial].tip,4700);
@@ -469,7 +477,14 @@ function show(which){
   dialog.classList.toggle('library',which==='evolve'||which.startsWith('book'));
   dialog.classList.toggle('atlas',which==='maps');
   dialog.classList.toggle('harbor',which.startsWith('crew')||which==='journal');
-  if(which==='maps')html=seaChart();
+  dialog.classList.toggle('unfold',which==='find'&&!reduced);
+  dialog.classList.toggle('find',which==='find');
+  dialog.classList.toggle('archive',which==='collection'||which==='stories'||which.startsWith('story'));
+  if(which==='find')html=findPanel();
+  else if(which==='collection')html=collectionPanel();
+  else if(which==='stories')html=storiesPanel();
+  else if(which.startsWith('story'))html=storyPanel(Number(which.slice(5)));
+  else if(which==='maps')html=seaChart();
   else if(which.startsWith('crew'))html=crewPanel(Number(which.at(-1)),btn,row);
   else if(which==='journal')html=journalPanel(btn,row);
   else if(which==='replace'){
@@ -490,12 +505,12 @@ function show(which){
     html=title('灯塔守卫指南')+'<div class="guide"><p>守住 <b>10 波</b> 海盗，保护右侧灯塔。击败敌人赚取金币。<br>点击石台建塔，点击防御塔升级或出售。<b>拖动塔可换位</b>，不消耗金币。<br>战中换防可架设 <b>4 秒电索</b>，电击并眩晕过路敌人，冷却 12 秒。</p>'+
     towers.map((t,j)=>'<div><img src="'+artURL('t'+j)+'"><b>'+t.name+'</b>　'+t.desc+'</div>').join('')+
     '<p><img src="assets/i2.webp"><b>怒潮击退</b>　击退全场敌人，削减生命并附加 6 秒潮湿。<br>2 级塔可进化，图鉴内可查看分支与联动。每三波可选一次赐福。</p></div>'+
-    '<b>H 选英雄与专精　拖动英雄换位　E 施放技能</b><br>1–4 选塔　M 地图　B 图鉴　Q 怒潮　F 变速　空格 开战 / 暂停'+row(btn('settings','设置'),btn('forecast','潮汐预报'),btn('close','知道了','gold'));
+    '<b>H 选英雄与专精　拖动英雄换位　E 施放技能　R 遗物</b><br>1–4 选塔　M 地图　B 图鉴　Q 怒潮　F 变速　空格 开战 / 暂停'+row(btn('settings','设置'),btn('forecast','潮汐预报'),btn('close','知道了','gold'));
   }else if(which==='forecast'){
     const high=game.tide.high,volcano=game.stage.id==='caldera';
     const chart=(isHigh,label)=>'<article class="'+(high===isHigh?'current':'')+'"><canvas width="440" height="228"></canvas>'+label+'</article>';
     html=title('潮汐预报')+
-      '<div class="clockline">第 '+game.wave+' 波　'+(game.state==='ready'?'开战':'当前')+'为<b>'+(high?'满潮':'低潮')+'</b>　'+tideText()+'　之后每 '+tidePeriod+' 秒切换</div>'+
+      '<div class="clockline">第 '+game.wave+' 波　'+(game.state==='ready'?'开战':'当前')+'为<b>'+(high?'满潮':'低潮')+'</b>　'+tideText()+'　之后每 '+game.tideInterval+' 秒切换</div>'+
       (volcano?
       '<div class="chart">'+chart(false,'低潮 · 南火道')+chart(true,'满潮 · 北泉道')+'</div>'+
       '<div class="tip"><b>分流</b>　敌人到岔口时选路，推回岔口前可重新选路。<br>'+
@@ -528,7 +543,8 @@ function show(which){
     '<p>'+result+'　·　击败 '+game.kills+' 名敌人<br>触发 '+Object.values(game.reactions).reduce((sum,n)=>sum+n,0)+' 次元素联动</p>'+
     (won&&!game.trial?'<b>'+'★'.repeat(Save.stars(game.life))+'</b>　':'')+
     (won?'灯塔剩余生命　<b>'+game.life+' / 20</b>':game.trial?beasts[target].tip:'试试在弯道集中火力，配合怒潮和雷暴塔。')+
-    row(btn('maps','地图与试炼'),btn('reset','再战一次','gold'));
+    '<div class="haul">'+game.voyage.owned.map(i=>'<img src="'+artURL('r'+i)+'" alt="'+relics[i].name+'">').join('')+'</div>'+
+    row(btn('maps','地图与试炼'),btn('collection','遗物图鉴'),btn('reset','再战一次','gold'));
   }
   dialog.innerHTML=html+close;
   if(which==='forecast')artReady.then(()=>dialog.querySelectorAll('canvas').forEach((c,i)=>{
@@ -558,7 +574,7 @@ $('dialog').onclick=e=>{
     if(reduced)fx=fx.filter(f=>!['fall','surge','loot'].includes(f.type));
   }
   click();
-  if(heroAction(val)||fileAction(val))return;
+  if(treasureAction(val)||heroAction(val)||fileAction(val))return;
   if(val==='close'){dismiss();return}
   if(val.startsWith('sail-'))return selectGame(val.slice(5));
   if(val.startsWith('duel-')){
@@ -657,6 +673,7 @@ window.addEventListener('pointerup',e=>{
 window.addEventListener('pointercancel',clearSelection);
 window.addEventListener('contextmenu',e=>{e.preventDefault();clearSelection()});
 window.addEventListener('pointerdown',unlock,true);
+$('treasure').onclick=()=>openTreasure();
 $('maps').onclick=()=>show('maps');
 // Dragging the portrait still works when a boss obscures the hero.
 let blockClick=false;
@@ -691,7 +708,10 @@ window.addEventListener('keydown',e=>{
   unlock();
   if(e.code==='Space')e.preventDefault();
   if(modal){
-    if(e.key==='Escape'||e.code==='KeyH'&&modal.startsWith('crew')||e.code==='KeyM'&&modal==='maps'||e.code==='Space'&&modal==='pause'||e.code==='KeyB'&&modal.startsWith('book'))dismiss();
+    const treasureOpen=modal==='find'||$('dialog').classList.contains('archive');
+    if(e.key==='Escape'||e.code==='KeyR'&&treasureOpen||
+      e.code==='KeyH'&&modal.startsWith('crew')||e.code==='KeyM'&&modal==='maps'||
+      e.code==='Space'&&modal==='pause'||e.code==='KeyB'&&modal.startsWith('book'))dismiss();
     return;
   }
   if(e.key==='Escape')clearSelection();
@@ -699,6 +719,7 @@ window.addEventListener('keydown',e=>{
   if(e.code==='Space')game.state==='fight'?show('pause'):launch();
   if(e.code==='KeyF')faster();
   if(e.code==='KeyM')show('maps');
+  if(e.code==='KeyR')openTreasure();
   if(e.code==='KeyH')$('hero').click();
   if(e.code==='KeyE')heroCast();
   if(e.code==='KeyQ')surge();

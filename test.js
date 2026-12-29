@@ -702,3 +702,151 @@ test('invalid versions, unsafe references and malformed imports fail before repl
     assert.throws(()=>Save.decode(JSON.stringify(bad)));
   }
 });
+
+const {Voyage,relics,encounters}=require('./battle');
+function voyageGame(trial=0){
+  const g=new Battle(undefined,'caldera',trial);
+  g.recruit(0);g.embark();
+  return g;
+}
+function vFight(ids){
+  const g=heroFight(0);g.slots.fill(null);
+  g.voyage=new Voyage();g.voyage.owned=ids;
+  return g;
+}
+test('opening covers all schools, one draft per stop, redraw is once per run',()=>{
+  for(let pass=0;pass<60;pass++){
+    const g=voyageGame(),v=g.voyage;
+    assert.deepEqual(v.offer.pool.map(id=>relics[id].school),[0,1,2]);
+    g.start();assert.equal(g.state,'ready');
+    for(const [j,w] of [1,3,6,9].entries()){
+      if(j){g.wave=w;g.clock=w;v.arrive(g)}
+      if(j===pass%4){
+        const before=v.offer;
+        assert.ok(v.redraw(g));assert.equal(v.offer.scene,before.scene);
+        assert.ok(!v.offer.pool.some(id=>before.pool.includes(id)));
+        assert.equal(v.redraw(g),false);
+      }
+      assert.ok(v.offer.pool.every(id=>!v.has(id)));
+      if(j===1)assert.ok(v.offer.pool.some(id=>v.pieces(relics[id].school)===1));
+      assert.ok(v.take(g,pass%2));assert.equal(v.take(g,1),false);
+    }
+    assert.equal(new Set(v.owned).size,4);assert.equal(new Set(v.seen).size,3);
+  }
+});
+test('every encounter pays the displayed gold and life once, supplies skip the relic',()=>{
+  assert.equal(encounters.length,6);
+  for(const [scene,e] of encounters.entries())for(const [i,o] of e.options.entries()){
+    const g=voyageGame(),v=g.voyage;g.life=10;g.wave=3;v.draw(scene);
+    assert.ok(v.take(g,i));assert.equal(g.gold,300+(o.gold||0));assert.equal(g.life,10+(o.life||0));
+    assert.equal(v.owned.length,i===2?0:1);assert.equal(v.wind,o.wind||null);
+    assert.deepEqual(v.seen,[scene]);assert.equal(v.take(g,i),false);
+    v.arrive(Object.assign(g,{wave:4}));assert.equal(v.wind,null);
+  }
+});
+test('no lethal blood contracts, overdrafts, out of range indices or replayed deals',()=>{
+  const g=voyageGame(),v=g.voyage;
+  for(const i of [1,2,5]){
+    g.life=3;g.gold=0;v.draw(i);const before=JSON.stringify(v);
+    for(const id of [1,-1,3,0.5,'0',null])assert.equal(v.take(g,id),false);
+    assert.equal(JSON.stringify(v),before);assert.equal(g.life,3);assert.equal(g.gold,0);
+    assert.ok(v.take(g,0));
+  }
+});
+test('trial loadouts can be changed until launch, never draw or unlock relics',()=>{
+  const g=voyageGame(7),v=g.voyage;
+  assert.equal(v.offer,null);assert.ok(v.equip(g,1));assert.ok(v.equip(g,2));
+  assert.equal(v.equip(g,3),false);assert.ok(v.equip(g,1));assert.ok(v.equip(g,0));
+  g.start();assert.equal(v.equip(g,0),false);assert.deepEqual(v.owned,[2,0]);
+  assert.equal(v.redraw(g),false);assert.equal(v.take(g,1),false);
+});
+test('wetting resolves before three tide bolts, trident amplifies wet damage, surge freezes',()=>{
+  const g=vFight([0,2,3]);
+  const enemies=[100,220,360,510].map(s=>at(g,s));
+  g.setTide(true,7);
+  assert.equal(g.reactions.conduct,3);assert.equal(enemies[0].hp,enemies[0].max);
+  for(const e of enemies.slice(1))assert.ok(Math.abs(e.max-e.hp-26*2*1.15)<1e-7);
+  g.setTide(true,7);assert.equal(g.reactions.conduct,3);
+  const boss=at(g,20,7);g.surge();
+  assert.equal(enemies[0].frozen,1.6);assert.equal(boss.frozen,.8);
+});
+test('sandglass, heart and keg handle nested deaths without repeating rewards',()=>{
+  const g=vFight([1,4,9]);g.skill=18;g.hero.cd=12;g.hero.hp=5;
+  for(let i=0;i<3;i++)g.damage(at(g,0),1e4);
+  const a=at(g,600),b=at(g,605),c=at(g,615);
+  b.hp=c.hp=4;g.damage(a,999);
+  assert.equal(g.kills,6);assert.equal(g.skill,14);assert.equal(g.hero.cd,8);
+  assert.equal(g.hero.hp,5+6*14);
+  g.damage(b,5);assert.equal(g.kills,6);
+});
+test('forge resonance, quick reload, charged wires and extra explosive shots share combat time',()=>{
+  const g=voyageGame(7),v=g.voyage;
+  v.equip(g,5);v.equip(g,7);g.start();assert.equal(v.fury,4);
+  const t=g.slots[0],p=g.pads[0],st=g.stats(t),target=at(g,100);
+  t.attacks=3;g.fire(t,p,st,[target]);assert.equal(t.cd,st.delay*.2);
+  const before=t.cd;advance(g,1);assert.ok(Math.abs(t.cd-(before-.025))<1e-8);
+  g.move(0,1);assert.equal(v.fury,4);assert.equal(g.wireCD,8);
+  Object.assign(target,{x:g.wire.a.x,y:g.wire.a.y});g.intercept(.01);
+  assert.equal(target.max-target.hp,(60+g.wave*18)*1.5);
+  const sim=vFight([6]);at(sim,400,2);advance(sim,360);
+  assert.equal(sim.shots.length,1);assert.equal(sim.shots[0].type,0);
+  const clone=roundtrip(sim);
+  advance(sim,45);advance(clone,45);assert.deepEqual(Save.snapshot(clone),Save.snapshot(sim));
+});
+test('boot landing, lunar cleave, first cast refund and starfall work for a hero',()=>{
+  const g=vFight([8,9,10,11]),h=g.hero;
+  h.move(g,g.stage.high[360]);const e=at(g,360,2),b=at(g,372,2);e.stun=b.stun=1;
+  advance(g,33);assert.ok(g.voyage.boots>0);assert.ok(e.stun>1);
+  assert.ok(e.hp<e.max&&b.hp<b.max);
+  const far=at(g,1000,2,10);h.cast(g);
+  assert.ok(far.hp<far.max-3*h.power);
+  assert.equal(h.cd,h.info.cd/2);h.cd=0;h.cast(g);assert.equal(h.cd,h.info.cd);
+});
+test('all six single-wave effects modify the intended combat rule',()=>{
+  const g=vFight([]),v=g.voyage,t=newTower(0);
+  const range=g.stats(t).range;
+  v.wind='mist';assert.equal(g.stats(t).range,Math.round(range*.85));
+  v.wind='armor';const e=at(g,0,0,1);assert.equal(e.hp,115);
+  v.wind='swift';advance(g,1);assert.ok(Math.abs(e.s-103*1.2/60)<1e-8);
+  v.wind='storm';g.tide.left=.001;advance(g,1);assert.equal(g.tide.duration,3.5);
+  v.wind='spring';g.hero.hp=50;g.setTide(false,7);assert.equal(g.hero.hp,90);
+  v.wind='frenzy';at(g,g.stage.fork);advance(g,1);assert.equal(g.hero.reload,g.hero.info.delay*.65);
+});
+test('pending events, redraws, curses and trial resonance survive JSON and subsequent ticks',()=>{
+  const g=voyageGame();g.voyage.take(g,2);
+  g.wave=3;g.clock=20;g.spawn=12;g.timer=0;
+  g.voyage.draw(4);g.voyage.redraw(g);
+  const copy=roundtrip(g);assert.equal(copy.voyage.redraw(copy),false);
+  for(const sim of [g,copy]){
+    sim.voyage.take(sim,1);sim.start();advance(sim,94);sim.hero.cast(sim);advance(sim,40);
+  }
+  assert.equal(copy.voyage.wind,'swift');
+  assert.deepEqual(Save.snapshot(g),Save.snapshot(copy));
+  for(const pair of [[0,3],[4,6],[8,11]]){
+    const sim=voyageGame(7);
+    for(const id of pair)sim.voyage.equip(sim,id);
+    sim.start();advance(sim,365);sim.hero.cast(sim);
+    const saved=roundtrip(sim);advance(sim,1300);advance(saved,1300);
+    assert.deepEqual(Save.snapshot(saved),Save.snapshot(sim));
+  }
+});
+test('migrate a V6 fight with no relics, preserve settings and wait until future stops',()=>{
+  const g=heroFight(1);g.timer=0;advance(g,60);
+  const old=Save.fresh();old.version=6;delete old.discovered;delete old.visited;
+  old.mastery[1]=14;old.records.isle={wave:10,life:17};old.runs.caldera=Save.snapshot(g);
+  const migrated=Save.decode(JSON.stringify(old)),copy=Save.restore(migrated.runs.caldera);
+  assert.equal(migrated.version,7);assert.deepEqual(migrated.mastery,old.mastery);
+  assert.deepEqual(migrated.records,old.records);
+  copy.embark();assert.equal(copy.voyage.offer,null);
+  advance(copy,600);advance(g,600);
+  const progress=Save.snapshot(copy);delete progress.voyage;
+  assert.deepEqual(progress,Save.snapshot(g));
+});
+test('reject invalid V7 state before replacing the local journal',()=>{
+  const b=Save.fresh();b.runs.caldera=Save.snapshot(voyageGame());
+  for(const alter of [v=>v.owned=[2,2],v=>v.owned=[12],v=>v.offer.pool=[0,1,2],
+    v=>v.offer.scene=4,v=>v.gun=-2,v=>v.wind='constructor',v=>v.fury=9,v=>v.seen=[9],v=>v.seen=[0,2],v=>v.owned=[2,5]]){
+    const raw=JSON.parse(JSON.stringify(b));alter(raw.runs.caldera.voyage);
+    assert.throws(()=>Save.decode(JSON.stringify(raw)));
+  }
+});

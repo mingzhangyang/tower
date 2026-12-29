@@ -4,7 +4,7 @@ const sprites={};
 const artURL=id=>window.inlineArt?.[id] || 'assets/'+id+'.webp';
 function loadArt(){
   const variants=branches.flatMap((row,type)=>row.map((_,branch)=>towerIcon({type,branch})));
-  return Promise.all([...roster.flatMap((_,i)=>['h'+i,'k'+i]),...variants,'bases',...Array.from({length:7},(_,i)=>'mount'+i),'isle','caldera','inlet',...Array.from({length:8},(_,i)=>'e'+i),'t0','t1','t2','t3','i0','i1','i2','i3'].map(id=>{
+  return Promise.all([...relics.map(r=>'r'+r.id),...roster.flatMap((_,i)=>['h'+i,'k'+i]),...variants,'bases',...Array.from({length:7},(_,i)=>'mount'+i),'isle','caldera','inlet',...Array.from({length:8},(_,i)=>'e'+i),'t0','t1','t2','t3','i0','i1','i2','i3'].map(id=>{
     const img=sprites[id]=new Image();
     img.src=artURL(id);return img.decode();
   }));
@@ -380,7 +380,9 @@ function effectArt(f){
       ellipse(edge+k*16,yy,14+k*4,17,'#d3fcffcc');
       star(edge+Math.cos(i*23)*55,yy-7,9,'#fff');
     }
-  }else if(f.type==='heroFx')drawHeroFx(f,t);
+  }else if(f.type==='resonance')drawResonance(f,t);
+  else if(f.type==='starfall')drawStarfall(f,t);
+  else if(f.type==='heroFx')drawHeroFx(f,t);
   else drawImpact(f,t);
   ctx.restore();
 }

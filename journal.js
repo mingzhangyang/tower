@@ -1,8 +1,9 @@
-const saveKey='tidewatch.v6';
+const saveKey='tidewatch.v7';
 let journal=Save.fresh(),pendingImport,storageOK=true,protectSave=false,lastSave=0;
 function readJournal(){
   let raw;
-  try{raw=localStorage.getItem(saveKey)}
+  // Migrate by copying forward. The previous build keeps its own backup.
+  try{raw=localStorage.getItem(saveKey)??localStorage.getItem('tidewatch.v6')}
   catch{storageOK=false}
   if(raw){
     try{journal=Save.decode(raw)}
@@ -49,14 +50,14 @@ function journalPanel(btn,row){
     '<div class="logline">首领试炼　'+[5,6,7].map(k=>beasts[k].name+(journal.wins.includes(k)?' ✓':' · 未通关')).join('　')+'</div>'+
     '<div class="logrow">'+giftsSeen+'</div><div class="logline" id="saveStatus">'+
     (storageOK?'已自动保存到此浏览器 · 切换海域保留各局进度':protectSave?'原存档无法读取，已保留原文件。请导入备份或导出新进度':'浏览器无法存储 · 关闭前请手动导出存档')+'</div>'+
-    row(btn('export','导出存档'),btn('import','导入存档'),btn('maps','地图与试炼','gold'));
+    row(btn('collection','遗物图鉴'),btn('export','导出存档'),btn('import','导入存档'),btn('maps','地图与试炼','gold'));
 }
 function fileAction(val){
   if(val==='export'){
     saveNow();
     const a=document.createElement('a');
     a.href=URL.createObjectURL(new Blob([JSON.stringify(journal)],{type:'application/json'}));
-    a.download='Tidewatch-V6.json';a.click();
+    a.download='Tidewatch-V7.json';a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),5000);
   }else if(val==='import'){
     $('file').value='';$('file').click();

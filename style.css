@@ -267,3 +267,82 @@ h1{font-size:44px;margin:0 0 15px;color:#ffdf65;text-shadow:0 4px 0 #7b3a16}
 #dialog.harbor .skillInfo div{line-height:1.56}
 #dialog .guide{font-size:22px}
 #tooltip{white-space:normal;width:max-content;max-width:655px}
+
+/* Relic cache and expedition draft */
+#treasure{position:absolute;left:1190px;width:134px;height:151px;bottom:1px;background:none;flex-direction:column;isolation:isolate}
+#treasure kbd{top:0;left:1px}
+#treasure strong{position:absolute;bottom:0;background:var(--navy);font-size:23px;border:3px solid #ffce67;border-radius:13px;padding:4px 10px 5px;box-shadow:0 0 0 3px #122e52,0 5px 5px #00143877;white-space:nowrap}
+.cache{position:absolute;top:3px;display:grid;grid-template-columns:1fr 1fr;place-items:center;width:112px;height:112px;border:5px solid transparent;background:radial-gradient(#724d9c,#30194b) padding-box,var(--rim) border-box;border-radius:26px;box-shadow:0 0 0 4px var(--deep),inset 0 0 0 3px #100e36,var(--shadow);transform:rotate(4deg)}
+.cache img{width:49px;height:49px;filter:drop-shadow(0 3px 2px #091a42)}
+.cache.n0,.cache.n1{display:grid;grid-template-columns:1fr}
+.cache:is(.n0,.n1) img{width:104px;height:104px;transform:rotate(-6deg)}
+.cache.n2 img{position:absolute;width:69px;height:69px}
+.cache.n2 img:first-child{top:0;left:0}
+.cache.n2 img:last-child{right:0;bottom:0}
+.cache.n3 img:last-child{grid-column:span 2}
+#treasure.unclaimed .cache{filter:drop-shadow(0 0 10px #fffabb);background:radial-gradient(#53e7eb,#13437e) padding-box,var(--rim) border-box}
+#treasure.unclaimed strong{color:#fff18a}
+.small #treasure{left:1176px;scale:.92}
+.haul{display:flex;justify-content:center;gap:15px;margin-top:14px}
+.haul:empty{display:none}
+.haul img{height:65px;width:65px}
+#dialog.find,#dialog.archive{width:1200px;max-width:1200px;padding:0 0 15px;border-radius:30px;background:radial-gradient(ellipse at 50% 10%,#2a5a86,#0d2b4b 68%,#0b213e);box-shadow:inset 0 0 0 4px #375375,0 0 0 5px #091d38,0 16px 38px #00132b88}
+.storyHead{height:188px;border-radius:25px 25px 0 0;display:flex;align-items:center;text-align:left;background:linear-gradient(90deg,transparent 15%,#102a4766 29%,#102a47 43%,#143f5a 100%),var(--scene) left 48% / 49% auto no-repeat;border-bottom:3px solid #547191}
+.storyHead>div{margin-left:469px;padding:2px 38px 0 12px;line-height:1.52;font-size:23px;color:#daefff}
+.storyHead em{font-size:20px;color:#79edff;letter-spacing:2px;font-style:normal}
+#dialog .storyHead h1{font-size:44px;margin:1px 0 8px}
+.offers{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;padding:24px 30px 17px}
+.lootCard{flex-direction:column;background:radial-gradient(ellipse at 50% 13%,color-mix(in srgb,var(--accent) 46%,#173257),#112b4b 52%,#0c203a 92%);box-shadow:inset 0 0 0 3px #10233d,0 6px 0 #05172d;border:3px solid var(--accent);border-radius:23px;justify-content:flex-start;min-height:425px;padding:9px 14px 14px}
+.lootCard:hover{box-shadow:0 0 19px -4px var(--accent),0 5px 0 #071a35;transform:translateY(-4px)}
+.lootCard img{width:133px;height:133px;filter:drop-shadow(0 6px 4px #00173c99);margin:3px 0}
+.lootCard em{position:absolute;top:13px;left:0;z-index:1;padding:3px 13px 4px 10px;font-style:normal;font-size:19px;color:#14223d;text-shadow:0 1px 0 #ffffff65;border-radius:0 16px 16px 0;background:var(--accent)}
+.lootCard strong{font-size:31px;color:#ffebae;line-height:1.4;text-shadow:0 3px 0 #683c1e}
+.lootCard span{font-size:22px;line-height:1.46;margin:4px 0 9px;display:grid;place-content:center;min-height:64px}
+.lootCard small{border-top:2px solid #456281;color:#cbe5ff;font-size:20px;line-height:1.36;padding:7px 2px 2px;width:100%;flex:1}
+#dialog .lootCard small b{color:var(--accent);font-size:21px}
+.lootCard i{display:block;padding:6px 24px 8px;border-radius:17px;font-size:24px;font-style:normal;line-height:1.25;background:linear-gradient(#fff295,#ffb928 50%,#ff9410);color:#572309;text-shadow:0 2px 0 #ffec93;border:3px solid #ffdc74;box-shadow:0 4px 0 #af4e0a,0 6px 0 #4d2309;margin:6px auto 3px}
+#dialog :disabled:is(.lootCard,.lootFoot button,.relicInfo button){cursor:default;filter:grayscale(.8);opacity:.65;transform:none}
+.lootFoot,.archiveNav{display:flex;align-items:center;justify-content:space-between;margin:0 31px;font-size:22px;color:#b0d6f3;height:56px}
+.lootFoot button,.archiveNav button{background:#153b5d;border:2px solid #4a7fa7;border-radius:15px;padding:5px 17px 7px;font-size:23px;color:#fff}
+.lootFoot span{display:flex;align-items:center;gap:9px}
+.lootFoot img{width:38px;height:38px}
+#dialog.archive{padding:20px 0 18px}
+.archiveNav{justify-content:start;gap:18px;margin:0 32px 21px}
+.archiveNav button{font-size:25px;padding:8px 24px}
+.archiveNav .current{color:#ffea92;border-color:#ffd867;background:#285780}
+.archiveNav button:last-child{margin-left:auto;color:#a6faff;font-size:22px}
+.cabinet{display:grid;grid-template-columns:747px 1fr;gap:22px;margin:0 31px}
+.cabinet>div{display:grid;gap:14px}
+.relicRow{display:grid;grid-template-columns:100px repeat(4,1fr);gap:10px;align-items:center;border:2px solid #355779;background:#061b32b3;border-radius:22px;padding:12px 14px 13px 4px}
+.relicRow>span{display:flex;flex-direction:column;color:var(--accent);font-size:26px}
+.relicRow small{font-size:21px;color:#c4e6ff}
+.relicRow button{position:relative;display:flex;flex-direction:column;align-items:center;padding:7px 0 8px;background:radial-gradient(ellipse at 50% 26%,color-mix(in srgb,var(--accent) 31%,#143753),#152f4e 71%);border:3px solid #375a80;border-radius:16px;font-size:21px;line-height:1.4}
+.relicRow button.owned{border-color:#61f7bb}
+.relicRow button.selected{outline:3px solid #ffe06a;outline-offset:1px}
+.relicRow img{width:92px;height:90px;filter:drop-shadow(0 4px 3px #00122888);margin-bottom:3px}
+.relicRow b{position:absolute;right:5px;top:0;font-size:25px}
+#dialog .relicRow .owned b{color:#7affe6}
+.relicInfo{border:3px solid var(--accent);background:radial-gradient(ellipse at 50% 9%,color-mix(in srgb,var(--accent) 42%,#173257),#0f2d4e 55%);border-radius:21px;padding:15px 20px 17px;font-size:23px;display:flex;align-items:center;justify-content:space-evenly;flex-direction:column}
+.relicInfo img{width:158px;height:158px;filter:drop-shadow(0 6px 4px #01172a88)}
+.relicInfo h1{font-size:36px;margin-bottom:5px}
+.relicInfo .bonus{font-size:21px;color:#d3e7ff;padding:9px 4px 11px;border-top:2px solid #446482;margin:11px 0}
+#dialog .bonus b{color:var(--accent);font-size:23px}
+.relicInfo button{font-size:24px;padding:8px 17px}
+.archiveHint{margin-top:18px;font-size:22px;color:#bbdbff}
+.storyTiles{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin:0 31px}
+.voyageTile{border-radius:18px;border:3px solid #f3c97b;position:relative;overflow:hidden}
+.voyageTile img{width:100%;height:244px;display:block;object-fit:cover}
+.voyageTile>div{position:absolute;bottom:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:29px 15px 11px;background:linear-gradient(transparent,#071c37 83%)}
+.voyageTile small{font-size:20px}
+.voyageTile:disabled{filter:grayscale(.9);border-color:#66839d;cursor:default;transform:none;background:#173555}
+.voyageTile:disabled img{opacity:.53}
+@keyframes riseCard{from{opacity:.4;translate:0 17px;scale:.97}to{opacity:1;translate:0 0;scale:1}}
+.unfold .lootCard{animation:riseCard .23s ease-out backwards}
+.unfold .lootCard:nth-child(2){animation-delay:.05s}
+.unfold .lootCard:nth-child(3){animation-delay:.1s}
+
+.storyPage{display:grid;grid-template-columns:565px 1fr;gap:28px;text-align:left;margin:26px 30px 20px;align-items:center}
+.storyPage img{width:100%;border-radius:20px;border:3px solid #eec578;box-shadow:0 6px 0 #0b1b31}
+.storyPage section{font-size:22px;line-height:1.4}
+.storyPage section>div{font-size:21px;background:#0923419e;border-radius:14px;margin-top:10px;padding:8px 16px}
+#dialog .storyPage p{margin-bottom:15px}

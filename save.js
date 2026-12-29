@@ -1,10 +1,10 @@
 // Compact checkpoints. Routes, pad references, targets and firing towers
 // regain object identity on load. Particles and audio are intentionally transient.
 const Save=(()=>{
-  const sim=typeof module==='undefined'?{Battle,Hero,stages,beasts,trials,branches}:require('./battle');
+  const sim=typeof module==='undefined'?{Battle,Hero,beasts,branches,Voyage,winds}:require('./battle');
   const slots=['caldera','isle','trial5','trial6','trial7'];
   const key=g=>g.trial?'trial'+g.trial:g.stage.id;
-  const fresh=()=>({version:6,last:'caldera',runs:{},mastery:[0,0,0,0],gifts:[],wins:[],
+  const fresh=()=>({version:7,discovered:[],visited:[],last:'caldera',runs:{},mastery:[0,0,0,0],gifts:[],wins:[],
     records:{isle:{wave:0,life:0},caldera:{wave:0,life:0}},settings:null});
   const stars=life=>life===20?3:life>=10?2:life>0?1:0;
   function award(book,g){
@@ -23,7 +23,7 @@ const Save=(()=>{
     const reserve=[...new Set(g.shots.map(s=>s.tower).filter(t=>t&&!g.slots.includes(t)))];
     const w=g.wire;
     return JSON.parse(JSON.stringify({
-      map:g.stage.id,trial:g.trial,state:g.state,wave:g.wave,gold:g.gold,life:g.life,kills:g.kills,
+      voyage:g.voyage,map:g.stage.id,trial:g.trial,state:g.state,wave:g.wave,gold:g.gold,life:g.life,kills:g.kills,
       clock:g.clock,uid:g.uid,spawn:g.spawn,timer:g.timer,skill:g.skill,wireCD:g.wireCD,
       modified:g.modified,opened:[...g.opened],boons:[...g.boons],choices:g.state==='pick'?g.choices:null,
       reactions:g.reactions,tide:g.tide,hero:g.hero,slots:g.slots,seals:g.pads.map(p=>p.sealed),
@@ -36,7 +36,7 @@ const Save=(()=>{
   }
   // Only copy declared fields from imported JSON. Reconstruct static labels,
   // attributes and descriptions from the installed game.
-  function check(ok){if(!ok)throw Error('无效的 V6 存档')}
+  function check(ok){if(!ok)throw Error('无效的航海存档')}
   function num(v,min=-1e8,max=1e8){check(Number.isFinite(v)&&v>=min&&v<=max);return v}
   function int(v,max,min=0){check(Number.isInteger(v));return num(v,min,max)}
   function list(v,max,min=0){check(Array.isArray(v));int(v.length,max,min);return v}
@@ -55,12 +55,45 @@ const Save=(()=>{
     if(t.lock!=null){result.lock=int(t.lock,500);result.charge=int(t.charge,4)}
     return result;
   }
+  function unique(v,count,max,min=0){
+    const ids=list(v,count,min).map(n=>int(n,max));
+    check(new Set(ids).size===ids.length);
+    return ids;
+  }
+  function loadVoyage(raw,g){
+    const v=new sim.Voyage();
+    v.owned=unique(raw.owned,g.trial?2:4,11);
+    v.seen=unique(raw.seen,g.trial?0:3,5);
+    // A migrated campaign may have missed earlier encounters. It can never
+    // have consumed a future encounter or earned two relics at the same stop.
+    const stops=[3,6,9].filter(w=>g.wave>=w).length;
+    if(!g.trial)check(v.owned.length<=1+v.seen.length&&v.seen.length<=stops);
+    v.rerolled=bool(raw.rerolled);
+    v.count=int(raw.count,50);
+    v.crowned=bool(raw.crowned);
+    v.gun=num(raw.gun,0,6);v.fury=num(raw.fury,0,4);v.boots=num(raw.boots,0,5);
+    if(raw.wind!==null){
+      check(typeof raw.wind==='string'&&Object.hasOwn(sim.winds,raw.wind)&&!g.trial&&v.seen.length>0&&[3,6,9].includes(g.wave));
+      v.wind=raw.wind;
+    }
+    if(raw.offer!==null){
+      check(!g.trial&&g.state==='ready'&&!v.wind&&v.owned.length<4);
+      const scene=int(raw.offer.scene,5,-1),n=scene<0?3:2;
+      check(scene<0?g.wave===1&&!g.clock&&v.owned.length===0:
+        [3,6,9].includes(g.wave)&&v.seen.length<stops&&!v.seen.includes(scene));
+      const pool=unique(raw.offer.pool,n,11,n);
+      check(pool.every(i=>!v.has(i))&&new Set(pool.map(i=>Math.floor(i/4))).size===n);
+      v.offer={scene,pool};
+    }
+    return v;
+  }
   function restore(s,emit){
     check(['caldera','isle'].includes(s.map)&&[0,5,6,7].includes(s.trial));
     const g=new sim.Battle(emit,s.map,s.trial);
     check(g.stage.id===s.map&&(!s.trial||s.wave===g.wave));
     check(['fight','ready','pick'].includes(s.state));
     g.state=s.state;g.wave=int(s.wave,10,1);
+    if(s.voyage!==undefined)g.voyage=loadVoyage(s.voyage,g);
     g.life=int(s.life,20,1);g.gold=int(s.gold,1e7);
     g.kills=int(s.kills,500);g.uid=int(s.uid,500);
     g.modified=bool(s.modified);
@@ -132,7 +165,11 @@ const Save=(()=>{
   function decode(text){
     check(text.length<2e6);
     const raw=JSON.parse(text),b=fresh();
-    check(raw.version===6&&slots.includes(raw.last));
+    check([6,7].includes(raw.version)&&slots.includes(raw.last));
+    if(raw.version===7){
+      b.discovered=unique(raw.discovered,12,11);
+      b.visited=unique(raw.visited,6,5);
+    }
     b.last=raw.last;
     b.mastery=list(raw.mastery,4,4).map(n=>int(n,1e7));
     b.wins=list(raw.wins,3).map(n=>int(n,7,5));
@@ -146,6 +183,7 @@ const Save=(()=>{
       b.records[id]={wave:int(r.wave,10),life:int(r.life,20)};
     }
     for(const id of Object.keys(raw.runs)){
+      if(raw.version===6)check(raw.runs[id].voyage===undefined);
       const g=restore(raw.runs[id]);
       check(id===key(g));
       b.runs[id]=snapshot(g);

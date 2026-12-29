@@ -114,6 +114,7 @@ function makeHeroes(dist){
             if(this.path===1&&e.hp<=0)this.recharge(8);
           }
       }
+      g.voyage?.cast(g);
       return true;
     }
     covers(p,center=this){return dist(center,p)<330}
@@ -156,7 +157,7 @@ function makeHeroes(dist){
         const j=this.jump,k=Math.min(1,(j.time+=dt)/j.duration);
         this.x=j.from.x+(j.to.x-j.from.x)*k;
         this.y=j.from.y+(j.to.y-j.from.y)*k;
-        if(k===1){Object.assign(this,j.to);this.jump=null;g.emit('rally',this)}
+        if(k===1){Object.assign(this,j.to);this.jump=null;g.emit('rally',this);g.voyage?.land(g,this)}
         return;
       }
       const near=g.enemies.filter(e=>e.hp>0&&dist(e,this)<this.range)
@@ -164,10 +165,11 @@ function makeHeroes(dist){
       if(!near.length){this.holding=[];return}
       if(!this.reload){
         const e=near[0];
-        this.reload=this.info.delay;
+        this.reload=this.info.delay*(g.voyage?.wind==='frenzy'?.65:1);
         this.face=e.x>=this.x?1:-1;
         g.emit('strike',this,e);
         g.damage(e,this.power*(this.id===3&&e.hp<=e.max/2?2:1),'hero',this);
+        g.voyage?.cleave(g,this,e);
       }
       // Keep an engagement until it ends. Re-sorting the line on progress
       // alone would rotate all colliding units through the same guard slot.

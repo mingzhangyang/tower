@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
-<title>潮汐防线 · 英雄觉醒</title>
+<title>潮汐防线 · 遗物远航</title>
 <link rel="icon" href="assets/i2.webp">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -67,6 +67,7 @@
    <span class="orb"><img alt=""><i></i></span><kbd>E</kbd><strong></strong>
   </button>
   <div id="deck"></div>
+  <button id="treasure" title="遗物与奇遇 (R)" aria-label="遗物与奇遇"></button>
   <button id="maps" aria-label="选择地图和首领试炼" title="选择地图和首领试炼 (M)">
    <svg viewBox="0 0 48 42" aria-hidden="true"><path fill="#ffde85" d="M2 8L16 3L31 9L46 4V34L31 39L16 33L2 38Z"/><path fill="#cb8335" d="M16 3L31 9V39L16 33Z"/><path fill="none" stroke="#8a430c" stroke-dasharray="2 5" stroke-width="4" stroke-linecap="round" d="M8 29Q12 12 22 21T37 16"/><path stroke="#a82111" stroke-width="4" stroke-linecap="round" d="M33 10L41 18M41 10L33 18"/></svg>
    <span></span><small>换地图</small>
@@ -84,6 +85,7 @@
 <audio id="music" src="assets/theme.mp3" loop preload="none"></audio>
 <input type="file" id="file" accept="application/json,.json" hidden>
 <script src="heroes.js"></script>
+<script src="voyage.js"></script>
 <script src="battle.js"></script>
 <script src="save.js"></script>
 <script src="view.js"></script>
@@ -91,6 +93,7 @@
 <script src="caldera.js"></script>
 <script src="crew-ui.js"></script>
 <script src="journal.js"></script>
+<script src="treasure-ui.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

@@ -2,6 +2,7 @@
 const squash=.76;
 const dist=(a,b)=>Math.hypot(a.x-b.x,(a.y-b.y)/squash);
 const {Hero,roster,landing}=(typeof module==='undefined'?makeHeroes:require('./heroes'))(dist);
+const {Voyage,relics,schools,encounters,winds}=(typeof module==='undefined'?makeVoyage:require('./voyage'))(dist);
 const pads=[[276,214],[508,305],[465,622],[621,656],[940,367],[1047,654],[1136,478],[1309,202]].map(([x,y])=>({x,y}));
 const road=sampleRoad([[107,520],[222,522],[295,504],[339,459],[350,330],[377,257],[425,218],[489,203],[550,217],[605,261],[635,335],[647,467],[670,552],[710,608],[773,644],[850,658],[930,638],[983,594],[1021,524],[1042,422],[1065,333],[1102,284],[1165,259],[1221,265],[1279,300],[1325,370],[1370,406],[1433,412],[1508,393]]);
 function sampleRoad(knots){
@@ -186,6 +187,11 @@ class Battle{
     this.enemies=[];this.shots=[];this.pools=[];
     this.reactions=Object.fromEntries(Object.keys(reactions).map(key=>[key,0]));this.uid=0;
   }
+  embark(){
+    if(this.voyage)return;
+    this.voyage=new Voyage();
+    if(this.state==='ready'&&!this.clock)this.voyage.arrive(this);
+  }
   recruit(id){
     if(this.state!=='ready'||this.clock||!Number.isInteger(id)||!roster[id])return false;
     const prev=this.hero;
@@ -211,12 +217,13 @@ class Battle{
     const tide=this.tide,changed=high!==tide.high;
     tide.high=high;tide.left=tide.duration=duration;
     if(changed&&this.hero?.id===1)this.hero.recharge(3);
-    if(changed)this.emit('tide',high);
+    if(changed){this.voyage?.tide(this);this.emit('tide',high)}
   }
+  get tideInterval(){return this.voyage?.wind==='storm'?3.5:tidePeriod}
   advanceTide(dt){
     const t=this.tide;
     t.left-=dt;
-    if(t.left<1e-8)this.setTide(!t.high,tidePeriod);
+    if(t.left<1e-8)this.setTide(!t.high,this.tideInterval);
     // One physical water level drives both the picture and the tower position.
     t.level=Math.min(1,Math.max(0,t.level+(t.high?dt:-dt)/1.45));
     this.positionRaft();
@@ -226,7 +233,7 @@ class Battle{
     const spec=branches[t.type][t.branch]||{};
     const prismBonus=spec.key==='prism'&&this.boons.has(3)?1.25:1;
     return {...base,...spec,
-      range:Math.round((base.range+lv*19+(spec.range||0))*(t.type===1&&this.boons.has(1)?1.25:1)*(boost?1.15:1)),
+      range:Math.round((base.range+lv*19+(spec.range||0))*(t.type===1&&this.boons.has(1)?1.25:1)*(boost?1.15:1)*(this.voyage?.wind==='mist'?.85:1)),
       delay:base.delay*(spec.delay||1)/(boost?1.15:1)/(1+lv*.1),
       dmg:Math.round(base.dmg*[1,1.75,2.94][lv]*(spec.power||1)*prismBonus*(this.boons.has(6)?1.12:1)*(t.type===0&&this.boons.has(0)?1.4:1)),
       price:Math.round(base.cost*(lv+1)*.9),refund:Math.floor(t.spent*.75)
@@ -261,7 +268,8 @@ class Battle{
     this.emit('build',this.pads[b]);
     if(this.state==='fight'&&!this.wireCD&&a!==b){
       this.wire={a:this.pads[a],b:this.pads[b],left:4,caught:new Set()};
-      this.wireCD=12;
+      this.wireCD=this.voyage?.has(7)?8:12;
+      this.voyage?.volley(this);
       if(this.hero?.id===2)this.hero.recharge(5);
     }
   }
@@ -279,12 +287,13 @@ class Battle{
       if(dist(point,e)>e.size*.32)continue;
       w.caught.add(e.id);
       e.stun=Math.max(e.stun,e.kind>=5?.35:.85);
-      this.shock(e,60+this.wave*18,point);
+      this.shock(e,(60+this.wave*18)*(this.voyage?.has(7)?1.5:1),point);
       this.emit('zap',e);
     }
   }
   start(){
-    if(this.state!=='ready')return;
+    if(this.state!=='ready'||this.voyage?.offer)return;
+    this.voyage?.volley(this);
     this.state='fight';this.spawn=0;this.timer=0;
     this.emit('start');
   }
@@ -297,7 +306,7 @@ class Battle{
     this.state='ready';this.emit('gift',id);
   }
   spawnEnemy(kind,mult){
-    const base=beasts[kind], hp=Math.round(base.hp*mult);
+    const base=beasts[kind], hp=Math.round(base.hp*mult*(this.voyage?.wind==='armor'?1.25:1));
     this.enemies.push({...base,kind,hp,max:hp,id:this.uid++,s:0,
       route:this.stage.high,frozen:0,exposed:0,ember:0,shatterCD:0,freezeCD:0,stun:0,slow:0,wet:0,poison:0,venom:0,flash:0,push:0,...this.stage.high[0]});
     if(kind>=5){
@@ -359,6 +368,7 @@ class Battle{
       if(e.hp<=0)continue;
       if(e.cast)this.interrupt(e);
       if(e.dash)e.dash=0;
+      if(this.voyage?.has(2))this.immobilize(e,'frozen',1.6);
       e.wet=6;e.push=.7;e.back=Math.min(e.s,(this.boons.has(4)?570:285)*(e.kind>=5?.55:1));
       this.damage(e,Math.ceil(e.max*(e.kind>=5?.05:.18)),'wave');
     }
@@ -368,7 +378,7 @@ class Battle{
     if(e.hp<=0)return;
     const before=e.hp;
     const armored=e.kind===7&&!e.rage&&!e.wet;
-    e.hp-=n*(e.exposed?1.2:1)*(armored?.68:1);
+    e.hp-=n*(e.wet&&this.voyage?.has(3)?1.15:1)*(e.exposed?1.2:1)*(armored?.68:1);
     if(e.kind===7&&!e.rage&&e.hp>0&&e.hp<=e.max*.5){
       e.rage=true;
       e.nextCast=Math.min(.8,e.nextCast);
@@ -381,6 +391,7 @@ class Battle{
     }
     if(e.hp<=0){
       this.gold+=e.pay;this.kills++;this.hero?.credit(this);this.emit('kill',e);
+      this.voyage?.kill(this,e);
     }
   }
   react(e,key){
@@ -451,6 +462,7 @@ class Battle{
   fire(t,p,st,targets){
     const {type,level}=t,target=targets[0];
     t.cd=st.delay;t.attacks++;
+    if(this.voyage?.has(5)&&t.attacks%4===0){t.cd*=.2;this.emit('relic',p,'gear')}
     t.bearing=bearingTo(p,target);
     this.hero?.split(this,p,st,targets);
     if(type===1||type===3){
@@ -561,6 +573,7 @@ class Battle{
       this.spawnEnemy(+order[this.spawn++],mult);
       this.timer+=delay;
     }
+    this.voyage?.step(this,dt);
     const blocked=this.hero?.step(this,dt);
     for(let e of this.enemies){
       for(let key of ['stun','slow','frozen','exposed','ember','freezeCD','shatterCD','wet','flash','poison'])e[key]=Math.max(0,e[key]-dt);
@@ -582,7 +595,7 @@ class Battle{
           const pace=e.dash?2.85:e.cast ? .32 : 1;
           const guard=blocked?.includes(e)?(e.kind>=5?.75:0):1;
           const vortex=this.hero?.current(e)?(e.kind>=5?.8:.48):1;
-          e.s+=e.speed*dt*(1-slow)*(wading ? .65 : 1)*pace*guard*vortex;
+          e.s+=e.speed*dt*(this.voyage?.wind==='swift'?1.2:1)*(1-slow)*(wading ? .65 : 1)*pace*guard*vortex;
         }
       }
       if(before<this.stage.fork&&e.s>=this.stage.fork)e.route=this.route;
@@ -610,7 +623,7 @@ class Battle{
       if(!t)return;
       t.recoil=Math.max(0,t.recoil-dt);
       if(this.pads[i].sealed)return;
-      t.cd-=dt*(this.hero?.buff(this.pads[i])?(this.hero.path===1?1.9:1.5):1);
+      t.cd-=dt*(this.voyage?.fury?1.5:1)*(this.hero?.buff(this.pads[i])?(this.hero.path===1?1.9:1.5):1);
       const rotating=mountIndex(t)>=0;
       if(t.cd>0&&!rotating)return;
       const st=this.stats(t),p=this.pads[i];
@@ -639,9 +652,10 @@ class Battle{
         this.choices=[];
         while(this.choices.length<3)this.choices.push(choices.splice(Math.floor(Math.random()*choices.length),1)[0]);
       }
+      this.voyage?.arrive(this);
       this.emit('clear',reward);
     }
   }
 }
 
-if(typeof module!=='undefined')module.exports={Battle,Hero,roster,landing,stages,trials,beasts,mountFrame,muzzle,mountIndex,branches,reactions,newTower,pads,road,waves,causeway,fork,bridgeEnd,onBridge,tidePeriod,surgeLock};
+if(typeof module!=='undefined')module.exports={Battle,Voyage,relics,schools,encounters,winds,Hero,roster,landing,stages,trials,beasts,mountFrame,muzzle,mountIndex,branches,reactions,newTower,pads,road,waves,causeway,fork,bridgeEnd,onBridge,tidePeriod,surgeLock};
