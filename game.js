@@ -1,0 +1,359 @@
+'use strict';
+let game,selected=null,buy=null,drag=null,hover=null,modal='',speed=1,notification,tip=null;
+const coin='<img class="coin" src="assets/i0.webp" alt="金币">';
+const music=$('music');
+let musicOn=true,soundOn=true,started=false,ac,noise;
+music.volume=.26;
+function audioStatus(){
+  if(started&&musicOn&&!document.hidden&&(!modal||modal==='pick'))music.play().catch(()=>{});
+  else music.pause();
+}
+function unlock(){
+  if(!started){
+    started=true;audioStatus();
+    if(!window.AudioContext)return;
+    ac=new AudioContext();
+    noise=ac.createBuffer(1,ac.sampleRate*.75,ac.sampleRate);
+    const a=noise.getChannelData(0);
+    for(let i=0;i<a.length;i++)a[i]=rand()*2-1;
+  }
+  if(ac?.state==='suspended')ac.resume();
+}
+// Short non-musical UI and combat sounds.
+function tone(hz,end,len,vol,wave='sine'){
+  if(!ac||!soundOn)return;
+  const t=ac.currentTime,gain=ac.createGain();
+  let src;
+  if(wave==='noise'){
+    src=ac.createBufferSource();src.buffer=noise;
+    const filter=ac.createBiquadFilter();filter.type='lowpass';
+    filter.frequency.setValueAtTime(hz,t);filter.frequency.exponentialRampToValueAtTime(end,t+len);
+    src.connect(filter);filter.connect(gain);
+  }else{
+    src=ac.createOscillator();src.type=wave;
+    src.frequency.setValueAtTime(hz,t);src.frequency.exponentialRampToValueAtTime(end,t+len);
+    src.connect(gain);
+  }
+  gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(vol,t+.008);
+  gain.gain.exponentialRampToValueAtTime(.0001,t+len);gain.connect(ac.destination);
+  src.start();src.stop(t+len);
+}
+const click=()=>tone(580,310,.11,.1);
+function notify(msg,time=1900){
+  clearTimeout(notification);
+  $('notify').hidden=!msg;$('notify').textContent=msg;
+  if(msg&&time)notification=setTimeout(()=>{$('notify').hidden=true},time);
+}
+function lightning(points){
+  const bolt=[points[0]];
+  for(let i=1;i<points.length;i++){
+    const p=points[i-1],q=points[i];
+    for(let j=1;j<8;j++)bolt.push({x:p.x+(q.x-p.x)*j/8+rand()*26-13,y:p.y+(q.y-p.y)*j/8+rand()*26-13});
+    bolt.push(q)
+  }
+  effect('light',points[0],.23,{points:bolt});
+}
+function onEvent(name,p,v){
+  if(name==='zap'){
+    particles(p,'#7affff',19,200);
+    effect('ring',p,.24,{color:'#3adaff',radius:62});
+    tone(4500,80,.29,.19,'noise');
+  }else if(name==='fire'){
+    if(v===0){tone(160,35,.27,.18);tone(900,80,.28,.26,'noise');particles(p,'#ffe249',10)}
+    if(v===1)tone(1600,3500,.32,.03);
+    if(v===2)tone(4300,400,.1,.09,'noise');
+    if(v===3)tone(5500,130,.29,.11,'noise');
+  }else if(name==='impact'){
+    particles(p,v?'#baff14':'#ffcb2f',v?5:15);
+    if(!v)effect('ring',p,.28,{color:'#ff8c15',radius:game.boons.has(0)?137:105});
+  }else if(name==='ice')effect('ring',p,.52,{color:'#73f9ff',radius:v});
+  else if(name==='electric')lightning(p);
+  else if(name==='kill'){
+    particles(p,'#ffdd2d',10);
+    effect('label',{x:p.x,y:p.y-25},.79,{str:'+'+p.pay,color:'#ffec5c'});
+    tone(800,1430,.13,.045);
+  }else if(name==='leak'){
+    shake=13;tone(230,42,.57,.18,'triangle');
+    effect('label',{x:1550,y:322},1,{str:'-'+p.loss,color:'#ff6c4e'});
+  }else if(name==='wave'){
+    effect('surge',{x:0,y:0},.9);shake=8;tone(290,5600,.74,.6,'noise');tone(136,46,.67,.19);
+    notify('怒潮来袭！潮湿敌人受到双倍雷伤',1450);
+  }else if(name==='build'||name==='sell'){
+    particles(p,'#ffe232',24,165);effect('ring',p,.5,{color:'#ffe75b',radius:97});tone(310,990,.24,.105);
+  }else if(name==='start'){
+    tone(125,63,.4,.21);
+    const warnings={1:'拖动防御塔换防，在两座石台间架起电索！',3:'铁甲龟出没！毒弩可以穿透重甲',6:'幽灵船长免疫冰晶减速',10:'深海霸主登岛！别让它靠近灯塔'};
+    notify(warnings[game.wave]||'第 '+game.wave+' 波来袭',1900);
+  }else if(name==='clear'){
+    clearSelection();tone(455,1300,.43,.13);
+    if(game.state==='pick')show('pick');
+    else notify('第 '+(game.wave-1)+' 波守住了！  奖励 '+p+' 金币',2400);
+  }else if(name==='end'){
+    clearSelection();show(game.state);tone(370,game.life?1390:55,.68,.13);
+  }else if(name==='gift')notify('已获得 · '+gifts[p].name);
+}
+function clearSelection(){
+  buy=selected=drag=hover=null;hideTip();notify('');
+  $('manage').hidden=true;
+  document.querySelectorAll('.card').forEach(b=>b.classList.remove('selected'));
+}
+function chooseCard(i){
+  const old=buy,slot=selected;
+  clearSelection();
+  if(game.gold<towers[i].cost){notify('还差 '+(towers[i].cost-game.gold)+' 金币');return}
+  if(slot!==null&&!game.slots[slot]){
+    game.build(slot,i);sync();return;
+  }
+  if(old===i)return;
+  click();buy=i;
+  $('deck').children[i].classList.add('selected');
+  notify(towers[i].desc+'  ·  点击空石台建造',0);
+}
+function manage(i){
+  const t=game.slots[i],s=game.stats(t);
+  const el=$('manage');
+  el.innerHTML='<b>'+s.name+' · '+t.level+' 级</b><br>'+s.desc+'<br><small>伤害 '+s.dmg+'　射程 '+s.range+'　拖动换防</small>'+
+  '<div class="row"><button class="blue" id="sell">出售 '+coin+s.refund+'</button>'+
+  (t.level<3?'<button class="gold" id="upgrade">升级 '+coin+s.price+'</button>':'<b>已满级</b>')+'</div>';
+  el.hidden=false;el.style.left=pads[i].x+'px';
+  el.style.top=(oy+pads[i].y*ys+(pads[i].y<438?55:-el.offsetHeight-122))+'px';
+  $('sell').onclick=()=>{game.sell(i);clearSelection();sync()};
+  if($('upgrade'))$('upgrade').onclick=()=>{
+    if(!game.upgrade(i)){notify('还差 '+(s.price-game.gold)+' 金币');return}
+    clearSelection();sync();
+  };
+}
+function selectPad(i){
+  if(i===null||i===selected){clearSelection();return}
+  if(buy!==null&&!game.slots[i]){
+    game.build(i,buy);clearSelection();sync();return;
+  }
+  clearSelection();selected=i;click();
+  if(game.slots[i])manage(i);
+  else notify('已选中石台  ·  点击下方防御塔建造',0);
+}
+function surge(){
+  clearSelection();
+  if(!game.surge())notify(game.skill>0?'怒潮还需 '+Math.ceil(game.skill)+' 秒冷却':'敌人登岛后，释放怒潮击退敌群');
+}
+function launch(){
+  if(game.state!=='ready')return;
+  clearSelection();game.start();sync();
+}
+function faster(){
+  speed=speed===1?2:speed===2?3:1;
+  $('speed').querySelector('span').textContent=speed+'×';click();
+}
+function hideTip(){tip=null;$('tooltip').hidden=true}
+function showTip(i){
+  if(drag||modal)return;
+  tip=i;
+  const box=$('tooltip');
+  box.hidden=false;
+  if(i===4){
+    box.style.left='274px';
+    box.innerHTML='<b>击退全场敌人 · 冷却 '+game.cooldown+' 秒</b><br>潮湿持续 6 秒，雷伤翻倍';
+  }else{
+    const s=game.stats(newTower(i));
+    box.style.left=(836+(i-1.5)*169)+'px';
+    box.innerHTML='<b>'+s.desc+'</b><br>伤害 '+s.dmg+'　射程 '+s.range+'　间隔 '+s.delay.toFixed(2)+' 秒';
+  }
+}
+function sync(){
+  const life=String(game.life),gold=String(game.gold);
+  if($('life').textContent!==life)$('life').textContent=life;
+  if($('gold').textContent!==gold)$('gold').textContent=gold;
+  $('count').textContent=game.wave;
+  Array.from($('segments').children).forEach((el,i)=>el.classList.toggle('done',i<game.wave));
+  Array.from($('deck').children).forEach((el,i)=>el.classList.toggle('poor',game.gold<towers[i].cost));
+  const active=game.state==='fight';
+  $('launch').hidden=active;$('progress').hidden=!active;
+  $('launch').querySelector('span').textContent=game.wave===1?'开始战斗':'下一波';
+  if(active){
+    $('cable').textContent=game.wireCD?'电索冷却 '+Math.ceil(game.wireCD)+' 秒':'拖塔换防 · 电索就绪';
+    $('cable').classList.toggle('wait',!!game.wireCD);
+    const total=waves[game.wave-1][0].length,rem=total-game.spawn+game.enemies.length;
+    $('progress').querySelector('span').textContent='剩余敌人  '+rem+' / '+total;
+    $('progress').querySelector('i').style.width=(rem/total*100)+'%';
+  }
+  const cd=$('cooldown');
+  cd.textContent=game.skill>0?Math.ceil(game.skill):'';
+  cd.style.background=game.skill?'conic-gradient(#001637c4 '+360*game.skill/game.cooldown+'deg,transparent 0)':'';
+}
+function reset(){
+  clearSelection();speed=1;$('speed').querySelector('span').textContent='1×';
+  game=new Battle(onEvent);fx=[];shake=0;show('');sync();
+}
+function show(which){
+  modal=which;drag=null;hover=null;hideTip();
+  $('overlay').hidden=!which;
+  audioStatus();
+  if(!which)return;
+  const btn=(val,label,cls='blue')=>'<button class="'+cls+'" data-act="'+val+'">'+label+'</button>';
+  const row=(...items)=>'<div class="row">'+items.join('')+'</div>';
+  const title=t=>'<h1>'+t+'</h1>';
+  const toggle=(key,name,val)=>'<div class="switch">'+name+btn(key,val?'开':'关',val?'blue':'red')+'</div>';
+  const dialog=$('dialog');
+  const close=['pick','won','lost'].includes(which)?'':btn('close','×','red close');
+  let html='';
+  if(which==='settings'){
+    html=title('潮汐防线')+toggle('music','背景音乐',musicOn)+toggle('sfx','战斗音效',soundOn)+
+    row(btn('guide','玩法指南'),btn('intel','波次情报'),btn('restart','重新开始','red'));
+  }else if(which==='pause'){
+    html=title('已暂停')+'第 '+game.wave+' 波　·　已击败 '+game.kills+' 名敌人'+
+    row(btn('guide','玩法指南'),btn('restart','重新开始','red'),btn('close','继续战斗','gold'));
+  }else if(which==='restart'){
+    html=title('从第一波重新开始？')+'当前战斗进度将会清空。'+row(btn('close','取消'),btn('reset','重新开始','red'));
+  }else if(which==='guide'){
+    html=title('灯塔守卫指南')+'<div class="guide"><p>守住 <b>10 波</b> 海盗，保护右侧灯塔。击败敌人赚取金币。<br>点击石台建塔，点击防御塔升级或出售。<b>拖动塔可换位</b>，不消耗金币。<br>战中换防可架设 <b>4 秒电索</b>，电击并眩晕过路敌人，冷却 12 秒。</p>'+
+    towers.map((t,j)=>'<div><img src="'+artURL('t'+j)+'"><b>'+t.name+'</b>　'+t.desc+'</div>').join('')+
+    '<p><img src="assets/i2.webp"><b>怒潮击退</b>　击退全场敌人，削减生命并附加 6 秒潮湿。<br>每守住三波，选择一种永久强化。点击顶部旗帜查看敌情。</p></div>'+
+    '1–4 选塔　Q 怒潮　F 变速　空格 开战 / 暂停　Esc 取消'+row(btn('settings','设置'),btn('close','知道了','gold'));
+  }else if(which==='intel'){
+    const list=waves[game.wave-1][0];
+    html=title('第 '+game.wave+' 波 · 海盗情报')+'<div class="info">'+beasts.map((b,i)=>{
+      const n=list.split(i).length-1;
+      return '<div class="beast '+(n?'':'dim')+'"><img src="'+artURL('e'+i)+'"><b>'+b.name+(n?' ×'+n:'')+'</b><span>'+b.desc+'</span><span>灯塔伤害 '+b.loss+'</span></div>'
+    }).join('')+'</div>'+row(btn('guide','玩法指南'),btn('close','返回战场','gold'));
+  }else if(which==='pick'){
+    html=title('潮汐赐福')+'守住第 '+(game.wave-1)+' 波！选一项强化，持续到本局结束。'+
+    row(...game.choices.map(id=>{
+      const g=gifts[id];
+      return btn('gift'+id,'<img src="'+artURL(g.icon)+'"><b>'+g.name+'</b><span>'+g.desc+'</span>','choice');
+    }));
+  }else if(which==='won'||which==='lost'){
+    const won=which==='won';
+    html='<img src="'+artURL((won?'i3':'e5'))+'" width="145">'+title(won?'灯塔守卫成功！':'灯塔失守')+
+    '<p>'+(won?'击退了全部十波海盗':'战斗止于第 '+game.wave+' 波')+'　·　击败 '+game.kills+' 名敌人</p>'+
+    (won?'灯塔剩余生命　<b>'+game.life+' / 20</b>':'试试在弯道集中火力，配合怒潮和雷暴塔。')+row(btn('reset','再战一次','gold'));
+  }
+  dialog.innerHTML=html+close;
+}
+$('dialog').onclick=e=>{
+  const val=e.target.closest('button')?.dataset.act;
+  if(!val)return;
+  if(val==='music')musicOn=!musicOn;
+  if(val==='sfx')soundOn=!soundOn;
+  click();
+  if(val==='reset')reset();
+  else if(val.startsWith('gift')){game.choose(+val.slice(4));show('')}
+  else show(val==='close'?'':val==='sfx'||val==='music'?'settings':val);
+};
+function dismiss(){
+  if(!['pick','won','lost'].includes(modal))show('');
+}
+$('overlay').onclick=e=>{if(e.target===$('overlay'))dismiss()};
+function hit(p){
+  let i=pads.findIndex((a,i)=>dist(p,a)<63||(game.slots[i]&&Math.abs(p.x-a.x)<52&&p.y<a.y&&p.y>a.y-96));
+  return i<0?null:i;
+}
+$('segments').innerHTML='<i></i>'.repeat(10);
+$('deck').innerHTML=towers.map((t,i)=>'<button class="card" aria-label="'+t.name+' '+t.cost+' 金币"><img src="'+artURL('t'+i)+'"><kbd>'+(i+1)+'</kbd><strong>'+t.name+'</strong><em>'+coin+t.cost+'</em></button>').join('');
+Array.from($('deck').children).forEach((el,i)=>{
+  el.onpointerenter=e=>{if(e.pointerType==='mouse')showTip(i)};
+  el.onpointerleave=hideTip;
+  el.onpointerdown=e=>{
+    if(e.button===0&&e.isPrimary)drag={from:pointer(e),card:i,id:e.pointerId};
+  };
+  el.onclick=e=>{if(!e.detail)chooseCard(i)};
+});
+canvas.onpointerdown=e=>{
+  if(modal||e.button!==0||!e.isPrimary)return;
+  let from=pointer(e);
+  drag={from,slot:hit(from),id:e.pointerId};
+};
+window.addEventListener('pointermove',e=>{
+  if(modal||!e.isPrimary)return;
+  const p=pointer(e);
+  if(drag&&e.pointerId===drag.id){
+    if(!drag.active&&dist(p,drag.from)>16){
+      if(drag.card!=null){
+        if(game.gold<towers[drag.card].cost){drag=null;notify('金币不足');return}
+        buy=drag.card;
+      }else if(!game.slots[drag.slot])return;
+      drag.active=true;selected=null;
+      $('manage').hidden=true;hideTip();notify('');
+    }
+    drag.pos=p;
+  }
+  hover=e.target===canvas||drag?.active?hit(p):null;
+  const hotspot=chests.some(([x,y])=>Math.hypot(x-p.x,y-p.y)<50)||(p.x<195&&p.y>275&&p.y<465);
+  canvas.style.cursor=drag?.active?'grabbing':hover!==null||hotspot?'pointer':'default';
+});
+window.addEventListener('pointerup',e=>{
+  if(!drag||modal||e.pointerId!==drag.id)return;
+  const p=pointer(e),i=hit(p),d=drag;
+  drag=null;
+  if(d.active){
+    if(i!==null){
+      if(d.card!=null){
+        if(!game.slots[i])game.build(i,d.card);
+        else {clearSelection();notify('请选一块空石台');return}
+      }else if(d.slot!==i)game.move(d.slot,i);
+    }
+    clearSelection();sync();
+  }else if(d.card!=null)chooseCard(d.card);
+  else if(i===null&&buy===null&&selected===null){
+    const chest=chests.find(([x,y])=>Math.hypot(x-p.x,y-p.y)<50);
+    if(chest){
+      const [x,y]=chest;
+      if(game.opened.has(x)){notify('这只宝箱已经打开了');return}
+      game.opened.add(x);game.gold+=45;
+      particles({x,y},'#ffef54',35,210);
+      effect('label',{x,y:y-18},1.4,{str:'+45',color:'#ffef48'});
+      tone(740,1600,.38,.14);sync();
+    }else if(p.x<195&&p.y>275&&p.y<465)show('intel');
+    else clearSelection();
+  }else selectPad(i);
+});
+window.addEventListener('pointercancel',clearSelection);
+window.addEventListener('contextmenu',e=>{e.preventDefault();clearSelection()});
+window.addEventListener('pointerdown',unlock,true);
+$('tide').onclick=surge;
+$('tide').onpointerenter=e=>{if(e.pointerType==='mouse')showTip(4)};
+$('tide').onpointerleave=hideTip;
+$('launch').onclick=launch;
+$('speed').onclick=faster;
+$('pause').onclick=()=>show('pause');
+$('wave').onclick=()=>show('intel');
+$('settings').onclick=()=>show('settings');
+window.addEventListener('keydown',e=>{
+  if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
+  unlock();
+  if(e.code==='Space')e.preventDefault();
+  if(modal){
+    if(e.key==='Escape'||e.code==='Space'&&modal==='pause')dismiss();
+    return;
+  }
+  if(e.key==='Escape')clearSelection();
+  if(drag)return;
+  if(e.code==='Space')game.state==='fight'?show('pause'):launch();
+  if(e.code==='KeyF')faster();
+  if(e.code==='KeyQ')surge();
+  if('1234'.includes(e.key))chooseCard(+e.key-1);
+});
+window.addEventListener('resize',()=>{
+  resize();
+  if(selected!==null&&game.slots[selected])manage(selected);
+  if(modal&&sprites.isle?.complete)render(0);
+});
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&game.state==='fight'&&!modal)show('pause');
+  audioStatus();
+});
+let last=0,acc=0,hudTime=0;
+function frame(time){
+  const dt=Math.min(.1,(time-last)/1000);
+  last=time;
+  if(!modal){
+    if(game.state==='fight'){
+      acc+=dt*speed;
+      while(acc>=1/60){game.tick(1/60);acc-=1/60}
+      if(time-hudTime>85||game.state!=='fight'){sync();hudTime=time}
+    }
+    render(dt);
+  }
+  requestAnimationFrame(frame);
+}
+reset();resize();
+loadArt().then(()=>requestAnimationFrame(frame));
