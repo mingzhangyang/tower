@@ -87,6 +87,7 @@ function lightning(points,key){
   effect('light',points[0],.23,{points:key==='prism'?points:bolt,color,ends:points.slice(1),prism:key==='prism'});
 }
 function onEvent(name,p,v,detail){
+  if(['start','clear','end','gift'].includes(name))logProgress(name,p);
   if(name==='hit'){
     hitFeedback(p,v,detail);
   }else if(name==='vent'){
@@ -208,7 +209,10 @@ function onEvent(name,p,v,detail){
   }else if(name==='clear'){
     clearSelection();tone(455,1300,.43,.13);
     if(game.state==='pick')show('pick');
-    else notify('第 '+(game.wave-1)+' 波守住了！  奖励 '+p+' 金币',2400);
+    else{
+      const unlock=roster.find(r=>r.unlock===totalWaves());
+      notify('守住第 '+(game.wave-1)+' 波 · +'+p+' 金币'+(unlock?'　解锁 '+unlock.name:game.hero.canSpec?'　点头像选择专精':''),2900);
+    }
   }else if(name==='end'){
     clearSelection();show(game.state);
     if(!reduced&&game.state==='won'){
@@ -217,8 +221,10 @@ function onEvent(name,p,v,detail){
     }
     tone(370,game.life?1390:55,.68,.13);
   }else if(name==='gift')notify('已获得 · '+gifts[p].name);
+  else onHeroEvent(name,p,v);
 }
 function clearSelection(){
+  marching=false;goal=null;
   buy=selected=drag=hover=null;hideTip();notify('');
   $('manage').hidden=true;
   document.querySelectorAll('.card').forEach(b=>b.classList.remove('selected'));
@@ -299,6 +305,8 @@ function tideText(){
   return Math.ceil(t.left)+' 秒后'+(t.high?'退潮':'涨潮');
 }
 function sync(){
+  if(game.state==='ready')saveNow();
+  heroHUD();
   const boss=game.boss;
   $('boss').hidden=!boss;
   if(boss){
@@ -345,15 +353,20 @@ function sync(){
   cd.textContent=game.skill>0?Math.ceil(game.skill):'';
   cd.style.background=game.skill?'conic-gradient(#001637c4 '+360*game.skill/game.cooldown+'deg,transparent 0)':'';
 }
-function reset(map=game?.stage.id||'caldera',trial=game?.trial||0){
+function reset(map=game?.stage.id||'caldera',trial=game?.trial||0,run=null){
   clearSelection();speed=1;$('speed').querySelector('span').textContent='1×';
-  game=new Battle(onEvent,map,trial);
+  game=run?Save.restore(run,onEvent):new Battle(onEvent,map,trial);
+  if(!run)game.recruit(0);
   $('game').classList.toggle('caldera',game.stage.id==='caldera');
   $('maps').querySelector('span').textContent=trial?beasts[trial].name:game.stage.name;
   $('water').style.backgroundImage='url("'+artURL(game.stage.id)+'")';
   canvas.setAttribute('aria-label',game.stage.name+'战场，点击石台建造或升级，拖动防御塔换防');
   fx=[];resetCamera();finale=acc=hudTime=0;show('');sync();
-  if(trial)notify(beasts[trial].name+' · '+beasts[trial].tip,4700);
+  if(game.state==='fight')show('pause');
+  else if(game.state==='pick')show('pick');
+  else if(!storageOK)notify('浏览器存档不可用 · 可在设置的航海日志里手动导出',3500);
+  else if(run&&(game.clock||game.modified))notify('已恢复 · '+game.stage.name+' 第 '+game.wave+' 波');
+  else if(trial)notify(beasts[trial].name+' · '+beasts[trial].tip,4700);
 }
 function familyCards(type,upgrading){
   const t=upgrading?game.slots[selected]:newTower(type);
@@ -399,10 +412,10 @@ function seaChart(){
     const map=stages[id],here=map===game.stage&&!game.trial;
     return '<button data-act="sail-'+id+'" class="island'+(here?' here':'')+'">'+
       '<img src="'+artURL(id)+'" alt=""><strong>'+map.name+'</strong>'+
-      '<small>'+line+'</small><em>'+(here&&!finished()?'返回本局':'进入战役')+' ›</em></button>';
+      '<small>'+line+'</small><em>'+(here&&!finished()?'返回本局':journal.runs[id]?'继续第 '+journal.runs[id].wave+' 波':'进入战役')+' ›</em></button>';
   };
   const trial=k=>'<button class="duel" data-act="duel-'+k+'"><img src="'+artURL('e'+k)+'" alt="">'+
-    '<b>'+beasts[k].name+'</b><span>'+beasts[k].desc+'</span></button>';
+    '<b>'+beasts[k].name+'</b><span>'+(journal.runs['trial'+k]?.state==='fight'?'继续试炼':journal.wins.includes(k)?'已通关 · 再次挑战':beasts[k].desc)+'</span></button>';
   return '<h1>选择海域</h1><div class="islands">'+
     card('isle','动态石桥 · 10 波 · 1 位首领')+card('caldera','双路喷泉 · 10 波 · 2 位首领')+
     '</div><div class="duelTitle">首领试炼 <span>单波挑战 · 补强预设阵容，首领逃脱即失败</span></div>'+
@@ -410,14 +423,9 @@ function seaChart(){
 }
 function finished(){return game.state==='won'||game.state==='lost'}
 function selectGame(map,trial=0){
-  if(!finished()){
-    if(game.stage.id===map&&game.trial===trial){show('');return}
-    if(game.clock||game.opened.size||game.modified){
-      show('change-'+map+'-'+trial);
-      return;
-    }
-  }
-  reset(map,trial);
+  if(!finished()&&game.stage.id===map&&game.trial===trial){show('');return}
+  saveNow();
+  loadSlot(trial?'trial'+trial:map);
 }
 function bossStatus(e){
   if(e.cast)return (e.kind===6?'冲刺':'落星')+' '+Math.max(.1,e.cast.left).toFixed(1)+' 秒 · '+
@@ -450,6 +458,7 @@ function show(which){
   $('actions').inert=$('manage').inert=!!which;
   audioStatus();
   if(!which)return;
+  saveNow();
   const btn=(val,label,cls='blue')=>'<button class="'+cls+'" data-act="'+val+'">'+label+'</button>';
   const row=(...items)=>'<div class="row">'+items.join('')+'</div>';
   const title=t=>'<h1>'+t+'</h1>';
@@ -459,27 +468,29 @@ function show(which){
   let html='';
   dialog.classList.toggle('library',which==='evolve'||which.startsWith('book'));
   dialog.classList.toggle('atlas',which==='maps');
+  dialog.classList.toggle('harbor',which.startsWith('crew')||which==='journal');
   if(which==='maps')html=seaChart();
-  else if(which.startsWith('change-')){
-    const [,map,target]=which.split('-');
-    const name=+target?beasts[target].name+'试炼':stages[map].name+'战役';
-    html=title('前往'+name+'？')+'当前战斗进度将会清空。'+row(btn('maps','返回选择'),btn('go-'+map+'-'+target,'确认前往','gold'));
+  else if(which.startsWith('crew'))html=crewPanel(Number(which.at(-1)),btn,row);
+  else if(which==='journal')html=journalPanel(btn,row);
+  else if(which==='replace'){
+    const n=pendingImport.mastery.reduce((a,b)=>a+b,0);
+    html=title('导入这份存档？')+'备份累计守住 '+n+' 波，将覆盖当前所有战役、试炼和记录。'+row(btn('journal','取消'),btn('replace','确认覆盖','red'));
   }else if(which==='evolve')html=evolutionPanel();
   else if(which.startsWith('book'))html=fieldGuide();
   else if(which==='settings'){
     html=title('潮汐防线')+toggle('music','背景音乐',musicOn)+toggle('sfx','战斗音效',soundOn)+
     toggle('numbers','伤害数字',numbers)+toggle('reduced','减少动态效果',reduced)+
-    row(btn('guide','玩法指南'),btn('intel','波次情报'),btn('restart','重新开始','red'));
+    row(btn('guide','玩法指南'),btn('journal','航海日志'),btn('restart','重新开始','red'));
   }else if(which==='pause'){
     html=title('已暂停')+'第 '+game.wave+' 波　·　已击败 '+game.kills+' 名敌人'+
-    row(btn('maps','地图与试炼'),btn('restart','重新开始','red'),btn('close','继续战斗','gold'));
+    row(btn('maps','地图与试炼'),btn('journal','航海日志'),btn('restart','重新开始','red'),btn('close','继续战斗','gold'));
   }else if(which==='restart'){
     html=title(game.trial?'重新开始试炼？':'从第一波重新开始？')+'当前战斗进度将会清空。'+row(btn('close','取消'),btn('reset','重新开始','red'));
   }else if(which==='guide'){
     html=title('灯塔守卫指南')+'<div class="guide"><p>守住 <b>10 波</b> 海盗，保护右侧灯塔。击败敌人赚取金币。<br>点击石台建塔，点击防御塔升级或出售。<b>拖动塔可换位</b>，不消耗金币。<br>战中换防可架设 <b>4 秒电索</b>，电击并眩晕过路敌人，冷却 12 秒。</p>'+
     towers.map((t,j)=>'<div><img src="'+artURL('t'+j)+'"><b>'+t.name+'</b>　'+t.desc+'</div>').join('')+
     '<p><img src="assets/i2.webp"><b>怒潮击退</b>　击退全场敌人，削减生命并附加 6 秒潮湿。<br>2 级塔可进化，图鉴内可查看分支与联动。每三波可选一次赐福。</p></div>'+
-    '1–4 选塔　M 换地图　B 图鉴　Q 怒潮　F 变速　空格 开战 / 暂停'+row(btn('settings','设置'),btn('forecast','潮汐预报'),btn('close','知道了','gold'));
+    '<b>H 选英雄与专精　拖动英雄换位　E 施放技能</b><br>1–4 选塔　M 地图　B 图鉴　Q 怒潮　F 变速　空格 开战 / 暂停'+row(btn('settings','设置'),btn('forecast','潮汐预报'),btn('close','知道了','gold'));
   }else if(which==='forecast'){
     const high=game.tide.high,volcano=game.stage.id==='caldera';
     const chart=(isHigh,label)=>'<article class="'+(high===isHigh?'current':'')+'"><canvas width="440" height="228"></canvas>'+label+'</article>';
@@ -515,6 +526,7 @@ function show(which){
     const result=game.trial?beasts[target].name+' · 单波试炼':game.stage.name+(won?' · 守住了全部十波':' · 止于第 '+game.wave+' 波');
     html='<img src="'+artURL(won?'i3':'e'+target)+'" width="145">'+title(headline)+
     '<p>'+result+'　·　击败 '+game.kills+' 名敌人<br>触发 '+Object.values(game.reactions).reduce((sum,n)=>sum+n,0)+' 次元素联动</p>'+
+    (won&&!game.trial?'<b>'+'★'.repeat(Save.stars(game.life))+'</b>　':'')+
     (won?'灯塔剩余生命　<b>'+game.life+' / 20</b>':game.trial?beasts[target].tip:'试试在弯道集中火力，配合怒潮和雷暴塔。')+
     row(btn('maps','地图与试炼'),btn('reset','再战一次','gold'));
   }
@@ -546,15 +558,12 @@ $('dialog').onclick=e=>{
     if(reduced)fx=fx.filter(f=>!['fall','surge','loot'].includes(f.type));
   }
   click();
+  if(heroAction(val)||fileAction(val))return;
   if(val==='close'){dismiss();return}
   if(val.startsWith('sail-'))return selectGame(val.slice(5));
   if(val.startsWith('duel-')){
     const k=Number(val.slice(5));
     return selectGame(trials[k].map,k);
-  }
-  if(val.startsWith('go-')){
-    const [,id,k]=val.split('-');
-    reset(id,Number(k));return;
   }
   if(val.startsWith('branch')){
     if(modal==='evolve'&&game.upgrade(selected,Number(val.slice(6)))){
@@ -568,7 +577,7 @@ $('dialog').onclick=e=>{
   else show(['sfx','music','numbers','reduced'].includes(val)?'settings':val);
 };
 function dismiss(){
-  if(modal==='maps'&&finished())show(game.state);
+  if(finished())show(game.state);
   else if(!['pick','won','lost'].includes(modal))show('');
 }
 $('overlay').onclick=e=>{if(e.target===$('overlay'))dismiss()};
@@ -589,30 +598,40 @@ Array.from($('deck').children).forEach((el,i)=>{
 canvas.onpointerdown=e=>{
   if(modal||e.button!==0||!e.isPrimary)return;
   let from=pointer(e);
-  drag={from,slot:hit(from),id:e.pointerId};
+  if(marching||buy===null&&heroHit(from)&&hit(from)===null){
+    drag={from,hero:true,id:e.pointerId};
+  }else drag={from,slot:hit(from),id:e.pointerId};
 };
 window.addEventListener('pointermove',e=>{
   if(modal||!e.isPrimary)return;
   const p=pointer(e);
+  if(marching||drag?.hero)goal=landing(game.stage,p);
   if(drag&&e.pointerId===drag.id){
     if(!drag.active&&dist(p,drag.from)>16){
       if(drag.card!=null){
         if(game.gold<towers[drag.card].cost){drag=null;notify('金币不足');return}
         buy=drag.card;
-      }else if(!game.slots[drag.slot])return;
+      }else if(!drag.hero&&!game.slots[drag.slot])return;
       drag.active=true;selected=null;
       $('manage').hidden=true;hideTip();notify('');
     }
     drag.pos=p;
   }
-  hover=e.target===canvas||drag?.active?hit(p):null;
+  hover=!marching&&!drag?.hero&&(e.target===canvas||drag?.active)?hit(p):null;
   const hotspot=game.stage.chests.some(([x,y])=>Math.hypot(x-p.x,y-p.y)<50)||(p.x<195&&p.y>275&&p.y<465);
-  canvas.style.cursor=drag?.active?'grabbing':hover!==null||hotspot?'pointer':'default';
+  canvas.style.cursor=drag?.active?'grabbing':hover!==null||hotspot||heroHit(p)?'pointer':'default';
 });
 window.addEventListener('pointerup',e=>{
   if(!drag||modal||e.pointerId!==drag.id)return;
   const p=pointer(e),i=hit(p),d=drag;
   drag=null;
+  if(d.hero){
+    if(d.portrait&&!d.active)return;
+    if(d.portrait)blockClick=true;
+    if(d.active||marching)return heroMove(p);
+    clearSelection();marching=true;
+    notify('点击道路派遣英雄 · 右键或 Esc 取消',0);return;
+  }
   if(d.active){
     if(i!==null){
       if(d.card!=null){
@@ -639,6 +658,24 @@ window.addEventListener('pointercancel',clearSelection);
 window.addEventListener('contextmenu',e=>{e.preventDefault();clearSelection()});
 window.addEventListener('pointerdown',unlock,true);
 $('maps').onclick=()=>show('maps');
+// Dragging the portrait still works when a boss obscures the hero.
+let blockClick=false;
+$('hero').onpointerdown=e=>{
+  blockClick=false;
+  if(e.button===0&&e.isPrimary&&!game.hero.down)
+    drag={id:e.pointerId,from:pointer(e),hero:true,portrait:true};
+};
+$('hero').onclick=e=>{
+  if(e.detail&&blockClick){blockClick=false;return}
+  clearSelection();show('crew'+game.hero.id);
+};
+$('ability').onclick=heroCast;
+$('ability').onpointerenter=e=>{
+  if(e.pointerType!=='mouse'||modal)return;
+  const r=game.hero.info,t=$('tooltip');
+  t.style.left='383px';t.innerHTML='<b>'+r.skill+' · 冷却 '+r.cd+' 秒</b><br>'+r.action;t.hidden=false;
+};
+$('ability').onpointerleave=hideTip;
 $('book').onclick=()=>show('book');
 $('tide').onclick=surge;
 $('tide').onpointerenter=e=>{if(e.pointerType==='mouse')showTip(4)};
@@ -654,7 +691,7 @@ window.addEventListener('keydown',e=>{
   unlock();
   if(e.code==='Space')e.preventDefault();
   if(modal){
-    if(e.key==='Escape'||e.code==='KeyM'&&modal==='maps'||e.code==='Space'&&modal==='pause'||e.code==='KeyB'&&modal.startsWith('book'))dismiss();
+    if(e.key==='Escape'||e.code==='KeyH'&&modal.startsWith('crew')||e.code==='KeyM'&&modal==='maps'||e.code==='Space'&&modal==='pause'||e.code==='KeyB'&&modal.startsWith('book'))dismiss();
     return;
   }
   if(e.key==='Escape')clearSelection();
@@ -662,6 +699,8 @@ window.addEventListener('keydown',e=>{
   if(e.code==='Space')game.state==='fight'?show('pause'):launch();
   if(e.code==='KeyF')faster();
   if(e.code==='KeyM')show('maps');
+  if(e.code==='KeyH')$('hero').click();
+  if(e.code==='KeyE')heroCast();
   if(e.code==='KeyQ')surge();
   if(e.code==='KeyB')show('book');
   if('1234'.includes(e.key))chooseCard(+e.key-1);
@@ -691,6 +730,7 @@ function frame(time){
       while(acc>=1/60&&game.state==='fight'){game.tick(1/60);acc-=1/60}
       if(time-hudTime>85||game.state!=='fight'){sync();hudTime=time}
     }
+    if(game.state==='fight'&&time-lastSave>1500){saveNow();lastSave=time}
     render(elapsed);
     if(finale>0){
       finale=Math.max(0,finale-dt);
@@ -699,9 +739,11 @@ function frame(time){
   }
   requestAnimationFrame(frame);
 }
-// Direct links open the same pre-battle loadout as the sea chart.
+// A direct link takes precedence over the most recently played slot.
 const entry=new URLSearchParams(location.search);
 const trialId=new Map([['whale',6],['crab',7],['captain',5]]).get(entry.get('trial'))||0;
-reset(entry.get('map')==='isle'?'isle':'caldera',trialId);resize();
+readJournal();
+loadSlot(trialId?'trial'+trialId:['isle','caldera'].includes(entry.get('map'))?entry.get('map'):journal.last);
+resize();
 const artReady=loadArt();
 artReady.then(()=>{render(0);requestAnimationFrame(frame)});

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
-<title>潮汐防线 · 灯塔保卫战</title>
+<title>潮汐防线 · 英雄觉醒</title>
 <link rel="icon" href="assets/i2.webp">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -44,6 +44,7 @@
    </button>
   </div>
   <nav>
+   <button id="book" aria-label="元素图鉴" title="元素联动与炮塔进化 (B)"><img src="assets/book.webp" alt=""></button>
    <button id="speed" title="切换速度 (F)"><svg viewBox="0 0 44 36"><path d="M3 4 Q3 0 7 3 L23 16 V5 Q23 0 27 3 L43 16 Q45 18 43 20 L27 33 Q23 36 23 31 V20 L7 33 Q3 36 3 32Z"/></svg><span>1×</span></button>
    <button id="pause" aria-label="暂停" title="暂停 (空格)"><svg viewBox="0 0 36 36"><rect x="4" y="2" width="10" height="32" rx="3"/><rect x="22" y="2" width="10" height="32" rx="3"/></svg></button>
    <button id="settings" aria-label="设置" title="设置和玩法"><svg viewBox="0 0 40 40"><path fill-rule="evenodd" d="M16 1H24L25 6 29 8 34 6 38 13 34 17 34 23 38 27 34 34 29 32 25 34 24 39H16L15 34 11 32 6 34 2 27 6 23 6 17 2 13 6 6 11 8 15 6ZM20 12A8 8 0 1 0 20 28 8 8 0 1 0 20 12Z"/></svg></button>
@@ -59,7 +60,12 @@
    <span class="orb"><img src="assets/i2.webp" alt=""><i id="cooldown"></i></span>
    <kbd>Q</kbd><strong>怒潮击退</strong>
   </button>
-  <button id="book" title="元素联动与炮塔进化 (B)"><img src="assets/book.webp" alt=""><strong>元素图鉴</strong></button>
+  <button id="hero" title="选择英雄与专精 (H)" aria-label="英雄港湾">
+   <span class="orb"><img alt=""><span><em></em></span></span><kbd>H</kbd><strong>选英雄</strong>
+  </button>
+  <button id="ability" aria-label="英雄技能">
+   <span class="orb"><img alt=""><i></i></span><kbd>E</kbd><strong></strong>
+  </button>
   <div id="deck"></div>
   <button id="maps" aria-label="选择地图和首领试炼" title="选择地图和首领试炼 (M)">
    <svg viewBox="0 0 48 42" aria-hidden="true"><path fill="#ffde85" d="M2 8L16 3L31 9L46 4V34L31 39L16 33L2 38Z"/><path fill="#cb8335" d="M16 3L31 9V39L16 33Z"/><path fill="none" stroke="#8a430c" stroke-dasharray="2 5" stroke-width="4" stroke-linecap="round" d="M8 29Q12 12 22 21T37 16"/><path stroke="#a82111" stroke-width="4" stroke-linecap="round" d="M33 10L41 18M41 10L33 18"/></svg>
@@ -76,10 +82,15 @@
  <div id="overlay" hidden><section id="dialog" role="dialog" aria-modal="true"></section></div>
 </main>
 <audio id="music" src="assets/theme.mp3" loop preload="none"></audio>
+<input type="file" id="file" accept="application/json,.json" hidden>
+<script src="heroes.js"></script>
 <script src="battle.js"></script>
+<script src="save.js"></script>
 <script src="view.js"></script>
 <script src="motion.js"></script>
 <script src="caldera.js"></script>
+<script src="crew-ui.js"></script>
+<script src="journal.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

@@ -1,0 +1,83 @@
+const saveKey='tidewatch.v6';
+let journal=Save.fresh(),pendingImport,storageOK=true,protectSave=false,lastSave=0;
+function readJournal(){
+  let raw;
+  try{raw=localStorage.getItem(saveKey)}
+  catch{storageOK=false}
+  if(raw){
+    try{journal=Save.decode(raw)}
+    catch{protectSave=true;storageOK=false}
+  }
+  applyOptions();
+}
+function applyOptions(){
+  if(journal.settings)({musicOn,soundOn,numbers,reduced}=journal.settings);
+}
+function saveNow(){
+  if(!game)return;
+  const id=Save.key(game);
+  journal.last=id;
+  journal.settings={musicOn,soundOn,numbers,reduced};
+  if(finished())delete journal.runs[id];
+  else journal.runs[id]=Save.snapshot(game);
+  if(protectSave)return;
+  try{
+    localStorage.setItem(saveKey,JSON.stringify(journal));
+    storageOK=true;
+  }catch{storageOK=false}
+}
+function loadSlot(id){
+  const trial=id.startsWith('trial')?Number(id.slice(-1)):0;
+  reset(trial?trials[trial].map:id,trial,journal.runs[id]);
+}
+function logProgress(event,value){
+  if(event==='clear'||event==='end'&&game.state==='won')Save.award(journal,game);
+  if(event==='gift'&&!journal.gifts.includes(value))journal.gifts.push(value);
+  saveNow();
+}
+function journalPanel(btn,row){
+  const campaigns=Object.entries(journal.records).map(([id,r])=>{
+    const n=Save.stars(r.life),run=journal.runs[id];
+    return '<button data-act="sail-'+id+'"><img src="'+artURL(id)+'" alt=""><strong>'+stages[id].name+
+      '</strong><b>'+'★'.repeat(n)+'☆'.repeat(3)+'</b><span>最佳 '+(r.life?'通关 · 生命 '+r.life:'守住 '+r.wave+' 波')+
+      '</span><small>'+(run?'继续第 '+run.wave+' 波':'新战役')+' ›</small></button>';
+  }).join('');
+  const giftsSeen=gifts.map((g,i)=>'<span class="'+(journal.gifts.includes(i)?'':'missing')+'"><img src="'+artURL(g.icon)+'" alt="">'+g.name+'</span>').join('');
+  return '<h1>航海日志</h1><div class="records">'+campaigns+'</div>'+
+    '<div class="logline">通关获 ★　生命 ≥ 10 获 ★★　满血获 ★★★</div>'+
+    '<div class="logrow">'+roster.map((r,i)=>'<span><img src="'+artURL('h'+i)+'" alt="">熟练 '+journal.mastery[i]+' 波</span>').join('')+'</div>'+
+    '<div class="logline">首领试炼　'+[5,6,7].map(k=>beasts[k].name+(journal.wins.includes(k)?' ✓':' · 未通关')).join('　')+'</div>'+
+    '<div class="logrow">'+giftsSeen+'</div><div class="logline" id="saveStatus">'+
+    (storageOK?'已自动保存到此浏览器 · 切换海域保留各局进度':protectSave?'原存档无法读取，已保留原文件。请导入备份或导出新进度':'浏览器无法存储 · 关闭前请手动导出存档')+'</div>'+
+    row(btn('export','导出存档'),btn('import','导入存档'),btn('maps','地图与试炼','gold'));
+}
+function fileAction(val){
+  if(val==='export'){
+    saveNow();
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([JSON.stringify(journal)],{type:'application/json'}));
+    a.download='Tidewatch-V6.json';a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  }else if(val==='import'){
+    $('file').value='';$('file').click();
+  }else if(val==='replace'&&pendingImport){
+    journal=pendingImport;pendingImport=null;protectSave=false;applyOptions();
+    loadSlot(journal.last);
+    if(!modal)notify(storageOK?'存档已导入':'已导入本次游戏，浏览器无法持久保存');
+  }else return false;
+  return true;
+}
+$('file').onchange=async e=>{
+  const f=e.target.files[0];
+  if(!f)return;
+  pendingImport=null;
+  try{
+    if(f.size>2000000)throw Error();
+    const data=Save.decode(await f.text());
+    if(modal!=='journal')return;
+    pendingImport=data;show('replace');
+  }catch{
+    if(modal==='journal')$('saveStatus').textContent='文件损坏或版本不符，原进度已保留';
+  }
+};
+window.addEventListener('pagehide',saveNow);

@@ -3,7 +3,7 @@
 let reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,numbers=true;
 let shake=0,stopTime=0,slowTime=0,lastStop=-1;
 const hits=new WeakMap();
-const hitColors={cannon:'#ffdb72',venom:'#afff52',ice:'#8dffff',shock:'#f9b6ff',
+const hitColors={hero:'#ffe989',cannon:'#ffdb72',venom:'#afff52',ice:'#8dffff',shock:'#f9b6ff',
   ignite:'#ffba44',shatter:'#acffff',wave:'#87edff'};
 function resetCamera(){
   shake=stopTime=slowTime=0;lastStop=-1;
@@ -112,7 +112,7 @@ function shot(s){
   const {target,from,key}=s,t=s.time/s.duration;
   const flask=key==='plague',arrow=s.type===2&&!flask;
   const arc=arrow?3:flask?65:key==='salvo'?23:46;
-  const color=s.type?'#aaff16':key==='gravity'?'#da85ff':key==='lava'?'#ff6700':'#ffb11d';
+  const color=s.type===4?'#ff6a11':s.type?'#aaff16':key==='gravity'?'#da85ff':key==='lava'?'#ff6700':'#ffb11d';
   const point=u=>({x:from.x+(target.x-from.x)*u,
     y:from.y+(target.y-target.size*.38-from.y)*u-4*arc*u*(1-u)});
   const {x,y}=point(t);

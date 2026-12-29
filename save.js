@@ -1,0 +1,157 @@
+// Compact checkpoints. Routes, pad references, targets and firing towers
+// regain object identity on load. Particles and audio are intentionally transient.
+const Save=(()=>{
+  const sim=typeof module==='undefined'?{Battle,Hero,stages,beasts,trials,branches}:require('./battle');
+  const slots=['caldera','isle','trial5','trial6','trial7'];
+  const key=g=>g.trial?'trial'+g.trial:g.stage.id;
+  const fresh=()=>({version:6,last:'caldera',runs:{},mastery:[0,0,0,0],gifts:[],wins:[],
+    records:{isle:{wave:0,life:0},caldera:{wave:0,life:0}},settings:null});
+  const stars=life=>life===20?3:life>=10?2:life>0?1:0;
+  function award(book,g){
+    const completed=g.state==='won'?g.wave:g.wave-1;
+    book.mastery[g.hero.id]++;
+    if(g.trial){
+      if(!book.wins.includes(g.trial))book.wins.push(g.trial);
+    }else{
+      const record=book.records[g.stage.id];
+      record.wave=Math.max(record.wave,completed);
+      if(completed===10)record.life=Math.max(record.life,g.life);
+    }
+  }
+  function snapshot(g){
+    const enemies=[...new Set([...g.enemies,...g.shots.map(s=>s.target)])];
+    const reserve=[...new Set(g.shots.map(s=>s.tower).filter(t=>t&&!g.slots.includes(t)))];
+    const w=g.wire;
+    return JSON.parse(JSON.stringify({
+      map:g.stage.id,trial:g.trial,state:g.state,wave:g.wave,gold:g.gold,life:g.life,kills:g.kills,
+      clock:g.clock,uid:g.uid,spawn:g.spawn,timer:g.timer,skill:g.skill,wireCD:g.wireCD,
+      modified:g.modified,opened:[...g.opened],boons:[...g.boons],choices:g.state==='pick'?g.choices:null,
+      reactions:g.reactions,tide:g.tide,hero:g.hero,slots:g.slots,seals:g.pads.map(p=>p.sealed),
+      pools:g.pools,wire:w&&{a:g.pads.indexOf(w.a),b:g.pads.indexOf(w.b),left:w.left,caught:[...w.caught]},
+      count:g.enemies.length,
+      enemies:enemies.map(e=>({...e,route:e.route===g.stage.high?'high':'low'})),
+      reserve,shots:g.shots.map(s=>({...s,target:enemies.indexOf(s.target),
+        tower:s.tower?[...g.slots,...reserve].indexOf(s.tower):undefined}))
+    }));
+  }
+  // Only copy declared fields from imported JSON. Reconstruct static labels,
+  // attributes and descriptions from the installed game.
+  function check(ok){if(!ok)throw Error('无效的 V6 存档')}
+  function num(v,min=-1e8,max=1e8){check(Number.isFinite(v)&&v>=min&&v<=max);return v}
+  function int(v,max,min=0){check(Number.isInteger(v));return num(v,min,max)}
+  function list(v,max,min=0){check(Array.isArray(v));int(v.length,max,min);return v}
+  function bool(v){check(typeof v==='boolean');return v}
+  function fields(src,keys){
+    const value={};
+    for(const k of keys.split(' '))value[k]=num(src[k]);
+    return value;
+  }
+  const point=p=>fields(p,'x y');
+  function tower(t){
+    if(t===null)return null;
+    const type=int(t.type,3),level=int(t.level,3,1);
+    const branch=level===3?int(t.branch,2):null;
+    const result={type,level,branch,...fields(t,'attacks cd recoil bearing spent')};
+    if(t.lock!=null){result.lock=int(t.lock,500);result.charge=int(t.charge,4)}
+    return result;
+  }
+  function restore(s,emit){
+    check(['caldera','isle'].includes(s.map)&&[0,5,6,7].includes(s.trial));
+    const g=new sim.Battle(emit,s.map,s.trial);
+    check(g.stage.id===s.map&&(!s.trial||s.wave===g.wave));
+    check(['fight','ready','pick'].includes(s.state));
+    g.state=s.state;g.wave=int(s.wave,10,1);
+    g.life=int(s.life,20,1);g.gold=int(s.gold,1e7);
+    g.kills=int(s.kills,500);g.uid=int(s.uid,500);
+    g.modified=bool(s.modified);
+    Object.assign(g,fields(s,'clock skill wireCD'));
+    if(s.spawn!=null){
+      g.spawn=int(s.spawn,g.state==='fight'?g.order.length:50);g.timer=num(s.timer);
+    }else check(g.state==='ready'&&!g.clock);
+    g.boons=new Set(list(s.boons,3).map(n=>int(n,7)));
+    g.opened=new Set(list(s.opened,2).map(n=>int(n,1700)));
+    if(g.state==='pick'){
+      g.choices=list(s.choices,3,3).map(n=>int(n,7));
+      check(!g.trial&&new Set([...g.boons,...g.choices]).size===g.boons.size+3);
+    }
+    g.reactions=fields(s.reactions,Object.keys(g.reactions).join(' '));
+    g.tide={high:bool(s.tide.high),level:num(s.tide.level,0,1),duration:num(s.tide.duration,.1,10),left:num(s.tide.left,0,10)};
+    g.positionRaft();
+    list(s.seals,8,8).forEach((v,i)=>g.pads[i].sealed=num(v,0,4));
+    g.slots=list(s.slots,8,8).map(tower);
+    const h=s.hero;
+    g.hero=new sim.Hero(g,int(h.id,3));
+    Object.assign(g.hero,fields(h,'x y hp down cd reload boost face'),{xp:int(h.xp,550),path:h.path===null?null:int(h.path,1)});
+    g.hero.holding=list(h.holding,h.id===0?2:1).map(n=>int(n,500));
+    if(h.jump)g.hero.jump={from:point(h.jump.from),to:point(h.jump.to),time:num(h.jump.time),duration:num(h.jump.duration,.01,5)};
+    if(h.zone)g.hero.zone=fields(h.zone,'x y left timer');
+    const w=s.wire;
+    if(w){
+      check(w.a!==w.b);
+      g.wire={a:g.pads[int(w.a,7)],b:g.pads[int(w.b,7)],left:num(w.left,0,4),
+        caught:new Set(list(w.caught,50).map(n=>int(n,500)))};
+    }
+    g.pools=list(s.pools,128).map(p=>fields(p,'x y left dps radius'));
+    const enemies=list(s.enemies,100).map(e=>{
+      const kind=int(e.kind,7);
+      check(['high','low'].includes(e.route));
+      const route=g.stage[e.route];
+      const unit={...sim.beasts[kind],kind,route,id:int(e.id,500),s:num(e.s,0,route.length+100),
+        ...fields(e,'x y hp max frozen exposed ember shatterCD freezeCD stun slow wet poison venom flash push')};
+      if(e.back!=null||e.push>0)unit.back=num(e.back);
+      if(kind>=5){
+        Object.assign(unit,fields(e,'nextCast dash'),{rage:bool(e.rage),cast:null});
+        if(e.cast){
+          unit.cast=fields(e.cast,'left duration');
+          if(kind===7)unit.cast.pads=list(e.cast.pads,2,1).map(i=>int(i,7));
+        }
+      }
+      return unit;
+    });
+    g.enemies=enemies.slice(0,int(s.count,enemies.length));
+    const guns=g.slots.concat(list(s.reserve,32).map(tower));
+    g.shots=list(s.shots,180).map(b=>{
+      check([0,2,4].includes(b.type));
+      const shot={type:b.type,target:enemies[int(b.target,enemies.length-1)],dmg:num(b.dmg),duration:num(b.duration,.01,5),time:num(b.time)};
+      if(b.type!==4){
+        shot.port=int(b.port,2);shot.level=int(b.level,3,1);
+        if(b.key!==undefined){
+          check(sim.branches[b.type].some(v=>v.key===b.key));shot.key=b.key;
+        }
+      }
+      if(b.from)shot.from=point(b.from);
+      else{
+        shot.origin={...point(b.origin),sealed:num(b.origin.sealed)};
+        shot.tower=guns[int(b.tower,guns.length-1)];
+        check(shot.tower&&b.time<0);
+      }
+      return shot;
+    });
+    return g;
+  }
+  function decode(text){
+    check(text.length<2e6);
+    const raw=JSON.parse(text),b=fresh();
+    check(raw.version===6&&slots.includes(raw.last));
+    b.last=raw.last;
+    b.mastery=list(raw.mastery,4,4).map(n=>int(n,1e7));
+    b.wins=list(raw.wins,3).map(n=>int(n,7,5));
+    b.gifts=list(raw.gifts,8).map(n=>int(n,7));
+    if(raw.settings){
+      b.settings={};
+      for(const k of ['musicOn','soundOn','numbers','reduced'])b.settings[k]=bool(raw.settings[k]);
+    }
+    for(const id of Object.keys(b.records)){
+      const r=raw.records[id];
+      b.records[id]={wave:int(r.wave,10),life:int(r.life,20)};
+    }
+    for(const id of Object.keys(raw.runs)){
+      const g=restore(raw.runs[id]);
+      check(id===key(g));
+      b.runs[id]=snapshot(g);
+    }
+    return b;
+  }
+  return {fresh,stars,award,snapshot,restore,decode,key};
+})();
+if(typeof module!=='undefined')module.exports=Save;

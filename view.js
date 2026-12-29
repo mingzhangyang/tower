@@ -4,7 +4,7 @@ const sprites={};
 const artURL=id=>window.inlineArt?.[id] || 'assets/'+id+'.webp';
 function loadArt(){
   const variants=branches.flatMap((row,type)=>row.map((_,branch)=>towerIcon({type,branch})));
-  return Promise.all([...variants,'bases',...Array.from({length:7},(_,i)=>'mount'+i),'isle','caldera','inlet',...Array.from({length:8},(_,i)=>'e'+i),'t0','t1','t2','t3','i0','i1','i2','i3'].map(id=>{
+  return Promise.all([...roster.flatMap((_,i)=>['h'+i,'k'+i]),...variants,'bases',...Array.from({length:7},(_,i)=>'mount'+i),'isle','caldera','inlet',...Array.from({length:8},(_,i)=>'e'+i),'t0','t1','t2','t3','i0','i1','i2','i3'].map(id=>{
     const img=sprites[id]=new Image();
     img.src=artURL(id);return img.decode();
   }));
@@ -235,7 +235,7 @@ function trail(){
 }
 function padArt(i){
   const p=game.pads[i],active=selected===i||hover===i,canBuild=buy!==null;
-  const lit=active||canBuild||drag?.active;
+  const lit=active||canBuild||drag?.active&&!drag.hero;
   ctx.save();ctx.translate(p.x,p.y);
   if(lit){
     let r=50+Math.sin(now*4)*2;
@@ -380,7 +380,8 @@ function effectArt(f){
       ellipse(edge+k*16,yy,14+k*4,17,'#d3fcffcc');
       star(edge+Math.cos(i*23)*55,yy-7,9,'#fff');
     }
-  }else drawImpact(f,t);
+  }else if(f.type==='heroFx')drawHeroFx(f,t);
+  else drawImpact(f,t);
   ctx.restore();
 }
 function cable(a,b,preview){
@@ -440,6 +441,7 @@ function render(dt){
     }
     ctx.restore();
   }
+  drawOrders(game.hero);
   game.pads.forEach((p,i)=>padArt(i));
   if(game.wire)cable(game.wire.a,game.wire.b,false);
   if(drag?.active&&drag.slot!=null)cable(game.pads[drag.slot],hover===null?drag.pos:game.pads[hover],true);
@@ -447,8 +449,9 @@ function render(dt){
   game.slots.forEach((t,i)=>{
     if(t)objects.push({y:game.pads[i].y,draw:()=>turret(game.pads[i],t,drag?.active&&drag.slot===i)});
   });
+  objects.push({y:game.hero.y+19,draw:()=>drawHero(game.hero)});
   objects.sort((a,b)=>a.y-b.y).forEach(o=>o.draw());
-  if(drag?.active){
+  if(drag?.active&&!drag.hero){
     turret(hover===null?drag.pos:game.pads[hover],drag.slot!=null?game.slots[drag.slot]:newTower(buy),true)
   }else if(buy!==null&&hover!==null&&!game.slots[hover])turret(game.pads[hover],newTower(buy),true);
   if(game.stage.id==='caldera')drawThreats();

@@ -524,3 +524,181 @@ test('both bosses appear once in a full caldera campaign with three blessings',(
   assert.deepEqual(bosses,[6,7]);
   assert.equal(g.state,'won');
 });
+
+const Save=require('./save');
+function heroFight(id,trial=0){
+  const g=new Battle(undefined,'caldera',trial);
+  g.recruit(id);g.start();g.spawn=1;g.timer=30;
+  return g;
+}
+function at(g,s,kind=0,mult=6){
+  g.spawnEnemy(kind,mult);
+  const e=g.enemies.at(-1);
+  return Object.assign(e,{s},e.route[s]);
+}
+test('deploy to either path, jump on the clock, lock the hero after launch',()=>{
+  const g=new Battle(undefined,'caldera');
+  assert.ok(g.recruit(1));
+  const h=g.hero;
+  assert.equal(h.move(g,{x:820,y:445}),false);
+  assert.ok(h.move(g,g.stage.low[507]));
+  assert.deepEqual([h.x,h.y],[g.stage.low[507].x,g.stage.low[507].y]);
+  g.start();
+  assert.equal(g.recruit(0),false);
+  assert.ok(h.move(g,g.stage.high[690]));
+  advance(g,8);assert.ok(h.jump);
+  assert.equal(h.cast(g),false);
+  advance(g,90);assert.equal(h.jump,null);
+  assert.equal(h.y,g.stage.high[690].y);
+});
+test('captain blocks two, bosses keep moving, a downed hero recovers in combat',()=>{
+  const g=heroFight(0),h=g.hero,s=g.stage.fork-30;
+  const a=at(g,s),b=at(g,s),c=at(g,s);
+  advance(g,6);
+  assert.equal(a.s,s);assert.equal(b.s,s);assert.ok(c.s>s);
+  g.enemies=[];const boss=at(g,s,7);
+  advance(g,1);assert.ok(boss.s>s&&boss.s<s+1);
+  h.hp=.01;advance(g,1);assert.equal(h.down,8);
+  assert.equal(h.cast(g),false);
+  advance(g,482);assert.equal(h.down,0);assert.ok(h.hp>0);
+});
+test('global kills earn one irreversible specialization and level stats',()=>{
+  const g=heroFight(0),h=g.hero,max=h.max;
+  assert.equal(h.specialize(0),false);
+  for(let i=0;i<8;i++)g.damage(at(g,0),999);
+  assert.equal(h.level,2);assert.ok(h.max>max);
+  assert.equal(h.specialize(2),false);
+  assert.ok(h.specialize(1));assert.equal(h.specialize(0),false);
+  assert.equal(h.cast(g),false);assert.equal(h.cd,0);
+  const e=at(g,390);h.hp=1;assert.ok(h.cast(g));
+  assert.ok(h.hp>max/2);assert.equal(e.stun,2);
+  advance(g,43);assert.ok(e.s<300);assert.equal(h.cast(g),false);
+});
+test('long anchor pulls past a junction, interrupts whale and respects boss resistance',()=>{
+  const g=heroFight(0,6);
+  const e=at(g,336),boss=at(g,340,6);
+  boss.cast={left:1,duration:1.8};
+  g.hero.specialize(0);g.hero.cast(g);
+  assert.ok(e.back>boss.back);
+  advance(g,42);
+  assert.equal(boss.cast,null);assert.ok(e.s<g.stage.fork);
+});
+test('vortex wets only its area, freezes or conducts, and tides refresh its cooldown',()=>{
+  for(const path of [0,1]){
+    const g=heroFight(1,6),h=g.hero;
+    const e=at(g,900),far=at(g,0);
+    h.specialize(path);h.cast(g);g.setTide(!g.tide.high,7);
+    assert.equal(h.cd,h.info.cd-3);
+    advance(g,1);
+    assert.ok(e.wet>0);assert.equal(far.wet,0);
+    assert.ok(path===0?e.frozen:g.reactions.conduct);
+    advance(g,360);assert.equal(h.zone,null);
+  }
+});
+test('forge boosts nearby sockets, fires extra rounds, only a fresh wire restores charge',()=>{
+  for(const path of [0,1]){
+    const g=heroFight(2,7),h=g.hero;
+    h.specialize(path);
+    for(let i=0;i<3;i++)at(g,150+i);
+    assert.ok(h.cast(g));
+    const p=g.pads[1],t=g.slots[1];
+    assert.ok(h.buff(p));assert.equal(h.buff(g.pads[4]),false);
+    g.fire(t,p,g.stats(t),g.enemies);
+    assert.equal(g.shots.filter(s=>s.type===4).length,path===0?2:1);
+    const before=t.cd;
+    advance(g,1);
+    assert.ok(Math.abs(before-t.cd-(path===0?1.5:1.9)/60)<1e-8);
+    const cd=h.cd;
+    g.move(2,3);g.move(3,2);assert.equal(h.cd,cd-5);
+  }
+});
+test('assassin targets low fractions, chains or refunds cooldown, never executes a boss',()=>{
+  for(const path of [0,1]){
+    const g=heroFight(3,7),h=g.hero;
+    const a=at(g,517,2,15),b=at(g,20,2,20),boss=at(g,150,7);
+    a.hp=a.max*.21;b.hp=b.max*.22;boss.hp=boss.max*.29;
+    h.specialize(path);h.cast(g);
+    assert.ok(a.hp<=0);
+    if(path===0){assert.ok(b.hp<=0);assert.equal(h.x,b.x)}
+    else{assert.ok(b.hp>0);assert.equal(h.cd,h.info.cd-8)}
+    g.enemies=[boss];h.cd=0;
+    const hp=boss.hp;h.cast(g);assert.ok(boss.hp>0&&boss.hp<hp);
+  }
+});
+function roundtrip(g){
+  const b=Save.fresh(),id=Save.key(g);
+  b.last=id;b.runs[id]=Save.snapshot(g);
+  const parsed=Save.decode(JSON.stringify(b)),copy=Save.restore(parsed.runs[id]);
+  assert.deepEqual(Save.snapshot(copy),b.runs[id]);
+  return copy;
+}
+test('resume keeps floating wire, dead targets, delayed gun identity, field and boss telegraph',()=>{
+  const g=heroFight(1,7),h=g.hero;
+  const boss=at(g,350,7),e=at(g,375);
+  g.move(1,2);g.wire.caught.add(e.id);
+  boss.cast={left:1.35,duration:2.3,pads:[2]};
+  const t=g.slots[0];
+  g.fire(t,g.pads[0],g.stats(t),[e,boss]);
+  g.damage(e,9999);
+  g.enemies=[boss];
+  h.specialize(1);h.cast(g);h.move(g,g.stage.low[699]);
+  const copy=roundtrip(g);
+  assert.equal(copy.wire.b,copy.pads[2]);
+  assert.equal(copy.shots[1].tower,copy.slots[0]);
+  assert.equal(copy.shots[1].target,copy.boss);
+  assert.equal(copy.shots[0].target,copy.shots[2].target);
+  assert.equal(copy.boss.route,g.stage.high);
+  for(const sim of [g,copy]){sim.move(0,5);advance(sim,180)}
+  assert.deepEqual(Save.snapshot(copy),Save.snapshot(g));
+  assert.ok(g.pads[2].sealed>0);
+});
+test('sold salvo still launches from the original pad after reload',()=>{
+  const g=heroFight(2,7),t=g.slots[0];
+  g.fire(t,g.pads[0],g.stats(t),[at(g,458)]);
+  g.sell(0);
+  const copy=roundtrip(g);
+  advance(g,18);advance(copy,18);
+  assert.deepEqual(Save.snapshot(copy),Save.snapshot(g));
+});
+test('restore during each trial reproduces the uninterrupted fight for every hero',()=>{
+  for(const id of [0,1,2,3])for(const k of [5,6,7]){
+    const g=new Battle(undefined,'isle',k);
+    g.recruit(id);g.hero.specialize(id%2);g.start();
+    advance(g,150);g.hero.cast(g);g.move(1,2);
+    const copy=roundtrip(g);
+    for(const pair of [g,copy]){
+      advance(pair,160);pair.surge();advance(pair,3500);
+    }
+    assert.deepEqual(Save.snapshot(copy),Save.snapshot(g));
+    assert.ok(['won','lost'].includes(copy.state));
+  }
+});
+test('pick screen, campaign records, trial clears and gift collection survive reload',()=>{
+  const g=new Battle();g.recruit(0);g.wave=4;g.clock=30;g.spawn=14;g.timer=.1;g.state='pick';g.choices=[7,5,4];
+  const copy=roundtrip(g);copy.choose(5);
+  assert.equal(copy.gold,680);assert.ok(copy.boons.has(5));
+  const b=Save.fresh();
+  Save.award(b,g);assert.equal(b.records.isle.wave,3);
+  copy.wave=10;copy.state='won';copy.life=12;Save.award(b,copy);
+  copy.life=5;Save.award(b,copy);
+  assert.equal(b.records.isle.life,12);
+  const trial=heroFight(3,6);trial.state='won';Save.award(b,trial);
+  b.gifts.push(5);
+  assert.deepEqual([20,12,5,0].map(Save.stars),[3,2,1,0]);
+  assert.deepEqual(b.mastery,[3,0,0,1]);assert.deepEqual(b.wins,[6]);
+  assert.deepEqual(Save.decode(JSON.stringify(b)),b);
+});
+test('invalid versions, unsafe references and malformed imports fail before replacing a save',()=>{
+  const b=Save.fresh(),g=heroFight(0,7);
+  at(g,200,7);
+  b.runs.trial7=Save.snapshot(g);
+  for(const modify of [
+    v=>v.version=5,v=>v.last='constructor',v=>v.mastery[1]='99',
+    v=>v.runs.trial7.hero.id=4,v=>v.runs.trial7.slots[0].branch=7,
+    v=>v.runs.trial7.enemies[0].route='__proto__',v=>v.runs.trial7.enemies[0].cast={left:1,duration:1,pads:[9]},
+    v=>v.runs.trial7.shots=[{type:4,target:50,dmg:1,duration:.25,time:0}]
+  ]){
+    const bad=JSON.parse(JSON.stringify(b));modify(bad);
+    assert.throws(()=>Save.decode(JSON.stringify(bad)));
+  }
+});
