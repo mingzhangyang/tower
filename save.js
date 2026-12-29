@@ -1,16 +1,20 @@
 // Compact checkpoints. Routes, pad references, targets and firing towers
 // regain object identity on load. Particles and audio are intentionally transient.
 const Save=(()=>{
-  const sim=typeof module==='undefined'?{Battle,Hero,beasts,branches,Voyage,winds,bossKind}:require('./battle');
-  const slots=['caldera','isle','trial5','trial6','trial7','abyss','trial8'];
-  const key=g=>g.trial?'trial'+g.trial:g.stage.id;
-  const fresh=()=>({version:8,deepest:0,highScore:0,discovered:[],visited:[],last:'abyss',runs:{},mastery:[0,0,0,0],gifts:[],wins:[],
+  const sim=typeof module==='undefined'?{Battle,Hero,beasts,branches,Voyage,winds,bossKind,Expedition,ports}:require('./battle');
+  const slots=['caldera','isle','trial5','trial6','trial7','abyss','trial8','expedition','trial12'];
+  const key=g=>g.expedition?'expedition':g.trial?'trial'+g.trial:g.stage.id;
+  const fresh=()=>({version:9,medals:Array(16).fill(0),furthest:0,deepest:0,highScore:0,discovered:[],visited:[],last:'expedition',runs:{},mastery:[0,0,0,0],gifts:[],wins:[],
     records:{isle:{wave:0,life:0},caldera:{wave:0,life:0}},settings:null});
   const stars=life=>life===20?3:life>=10?2:life>0?1:0;
   function award(book,g){
     const completed=g.state==='won'?g.wave:g.wave-1;
     book.mastery[g.hero.id]++;
-    if(g.depth){
+    if(g.expedition){
+      book.furthest=Math.max(book.furthest,completed);
+      const id=g.expedition.code;
+      if(g.state==='won')book.medals[id]=Math.max(book.medals[id],stars(g.life));
+    }else if(g.depth){
       book.deepest=Math.max(book.deepest,completed);
       book.highScore=Math.max(book.highScore,g.depth.score);
     }else if(g.trial){
@@ -26,7 +30,7 @@ const Save=(()=>{
     const reserve=[...new Set(g.shots.map(s=>s.tower).filter(t=>t&&!g.slots.includes(t)))];
     const w=g.wire;
     return JSON.parse(JSON.stringify({
-      depth:g.depth,voyage:g.voyage,map:g.stage.id,trial:g.trial,state:g.state,wave:g.wave,gold:g.gold,life:g.life,kills:g.kills,
+      path:g.expedition?.path,depth:g.depth,voyage:g.voyage,map:g.stage.id,trial:g.trial,state:g.state,wave:g.wave,gold:g.gold,life:g.life,kills:g.kills,
       clock:g.clock,uid:g.uid,spawn:g.spawn,timer:g.timer,skill:g.skill,wireCD:g.wireCD,
       modified:g.modified,opened:[...g.opened],boons:[...g.boons],choices:g.state==='pick'?g.choices:null,
       reactions:g.reactions,tide:g.tide,hero:g.hero,slots:g.slots,seals:g.pads.map(p=>p.sealed),
@@ -91,11 +95,26 @@ const Save=(()=>{
     return v;
   }
   function restore(s,emit){
-    check(['caldera','isle','abyss'].includes(s.map)&&[0,5,6,7,8].includes(s.trial));
+    check(['caldera','isle','abyss'].includes(s.map)&&[0,5,6,7,8,12].includes(s.trial));
     const g=new sim.Battle(emit,s.map,s.trial);
     check(g.stage.id===s.map&&(!s.trial||s.wave===g.wave));
     check(['fight','ready','pick'].includes(s.state));
     g.state=s.state;g.wave=int(s.wave,g.depth?1e6:10,1);
+    if(s.path!==undefined){
+      check(!g.trial&&s.depth===undefined&&g.wave<=10);
+      const n=Math.ceil(g.wave/2);
+      // A new leg may be awaiting a landing. At wave 7 the blessing is
+      // resolved before the fourth landing.
+      const crossing=g.wave%2===1&&g.state!=='fight';
+      const path=list(s.path,n,crossing?n-1:n)
+        .map((id,i)=>int(id,Math.min(8,2*i+1),2*i));
+      g.expedition=new sim.Expedition(path);
+      delete g.depth;
+      check((g.expedition.current?.map||'isle')===s.map);
+      check(g.state!=='pick'||[4,7,10].includes(g.wave));
+      if(g.state==='pick'&&g.wave===7)check(g.atSea);
+      if(g.atSea)check(!s.count&&!s.shots.length&&!s.wire);
+    }
     if(g.depth){
       const d=s.depth;
       g.depth.ranks=list(d.ranks,3,3).map(n=>int(n,10000));
@@ -121,7 +140,7 @@ const Save=(()=>{
     g.reactions=fields(s.reactions,Object.keys(g.reactions).join(' '));
     g.tide={high:bool(s.tide.high),level:num(s.tide.level,0,1),duration:num(s.tide.duration,.1,10),left:num(s.tide.left,0,10)};
     g.positionRaft();
-    list(s.seals,8,8).forEach((v,i)=>g.pads[i].sealed=num(v,0,4));
+    list(s.seals,8,8).forEach((v,i)=>g.pads[i].sealed=num(v,0,4.5));
     g.slots=list(s.slots,8,8).map(tower);
     const h=s.hero;
     g.hero=new sim.Hero(g,int(h.id,3));
@@ -137,7 +156,8 @@ const Save=(()=>{
     }
     g.pools=list(s.pools,128).map(p=>fields(p,'x y left dps radius'));
     const enemies=list(s.enemies,100).map(e=>{
-      const kind=int(e.kind,s.map==='abyss'?11:7);
+      const kind=int(e.kind,g.expedition||g.trial===12?12:s.map==='abyss'?11:7);
+      if(kind===12)check(s.map==='abyss'&&g.wave===10);
       check(['high','low'].includes(e.route));
       const route=g.stage[e.route];
       const unit={...sim.beasts[kind],kind,route,id:int(e.id,4e7),s:num(e.s,0,route.length+100),
@@ -145,7 +165,7 @@ const Save=(()=>{
         ...fields(e,'x y frozen exposed ember shatterCD freezeCD stun slow wet poison venom flash push')};
       if(e.back!=null||e.push>0)unit.back=num(e.back);
       if(kind===9)unit.shield=num(e.shield,0,Math.round(unit.max*.4));
-      if(kind>=10){
+      if(kind===10||kind===11){
         unit.pulse=num(e.pulse,0,4);unit.burst=num(e.burst,0,1);
       }
       if(sim.bossKind(kind)){
@@ -155,6 +175,10 @@ const Save=(()=>{
           if(kind===8){
             check(unit.cast.duration===2.8&&unit.cast.left>0&&unit.cast.left<=unit.cast.duration);
             unit.cast.gate=int(e.cast.gate,route.length-2,g.stage.fork);
+          }
+          if(kind===12){
+            check(unit.cast.duration===3.6&&unit.cast.left>0&&unit.cast.left<=3.6);
+            unit.cast.pads=unique(e.cast.pads,2,7,2);
           }
           if(kind===7)unit.cast.pads=list(e.cast.pads,2,1).map(i=>int(i,7));
         }
@@ -185,9 +209,13 @@ const Save=(()=>{
   function decode(text){
     check(text.length<2e6);
     const raw=JSON.parse(text),b=fresh();
-    const allowed=raw.version===8?slots:slots.slice(0,5);
-    check([6,7,8].includes(raw.version)&&allowed.includes(raw.last));
-    if(raw.version===8){
+    const allowed=raw.version===9?slots:slots.slice(0,raw.version===8?7:5);
+    check([6,7,8,9].includes(raw.version)&&allowed.includes(raw.last));
+    if(raw.version===9){
+      b.medals=list(raw.medals,16,16).map(n=>int(n,3));
+      b.furthest=int(raw.furthest,10);
+    }
+    if(raw.version>=8){
       b.deepest=int(raw.deepest,1e6);b.highScore=int(raw.highScore,1e15);
     }
     if(raw.version>=7){
@@ -196,7 +224,8 @@ const Save=(()=>{
     }
     b.last=raw.last;
     b.mastery=list(raw.mastery,4,4).map(n=>int(n,1e7));
-    b.wins=unique(raw.wins,4,raw.version===8?8:7).map(n=>int(n,8,5));
+    b.wins=unique(raw.wins,raw.version===9?5:4,raw.version===9?12:raw.version===8?8:7);
+    check(b.wins.every(sim.bossKind));
     b.gifts=list(raw.gifts,8).map(n=>int(n,7));
     if(raw.settings){
       b.settings={};

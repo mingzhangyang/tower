@@ -394,3 +394,75 @@ h1{font-size:44px;margin:0 0 15px;color:#ffdf65;text-shadow:0 4px 0 #7b3a16}
 .abyUnit img{width:88px;height:80px}
 .abyUnit span{font-size:18px;color:#e6f3ff;margin-top:4px}
 .abyUnit.empty{opacity:.5}
+
+/* Storm chart */
+#dialog.chart{width:100%;max-width:none;height:100%;border:0;border-radius:0;box-shadow:none;padding:0;display:grid;place-items:center;background:#0a3756}
+#overlay:has(.chart){box-shadow:0 0 0 100vmax #0a3756}
+.oceanMap{position:relative;width:100%;height:min(100%,1170px);background-size:100% 100%;overflow:hidden;isolation:isolate}
+.chartTop{position:absolute;top:35px;left:37px;right:37px;display:flex;justify-content:space-between}
+.navyBtn,.chartFunds,.wonPrize{border:3px solid #f8d481;border-radius:26px;background:linear-gradient(#335481f7,#112849f7);box-shadow:inset 0 2px 1px #ffffff3d,0 0 0 4px #172749,0 6px 0 3px #151a2b;padding:11px 24px;color:#fff2bb;font-size:27px}
+.chartTitle{position:absolute;left:50%;translate:-50% 0;top:12px;filter:drop-shadow(0 5px 3px #1e0b38a8)}
+#dialog .chartTitle h1{font-size:66px;font-weight:1000;letter-spacing:7px;line-height:1.25;margin:0 0 6px;color:#fff6b7;text-shadow:0 5px 0 #9d360c,0 9px 0 #3e1421;-webkit-text-stroke:9px #482132;paint-order:stroke fill}
+.chartTitle span{background:linear-gradient(90deg,transparent,#211d43f0 18% 82%,transparent);padding:6px 91px;font-size:25px;white-space:nowrap}
+.chartFunds{position:absolute;left:38px;top:125px;display:flex;padding:3px 16px;align-items:center;border-radius:40px;gap:5px;font-size:26px;background:#081e41cd;color:white;border-width:2px;box-shadow:0 4px 6px #0f1b3999}
+.chartFunds img{width:43px;height:43px}
+.chartFunds img:nth-child(2){margin-left:8px}
+.courses{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 3px 2px #132642);z-index:-1}
+.courses path{fill:none;stroke:#dcf6ffb3;stroke-linecap:round;stroke-width:6;stroke-dasharray:3 18}
+.courses .sailed{stroke:#71ffe0;stroke-width:8;stroke-dasharray:14 12}
+.courses .choice{stroke:white;stroke-width:7}
+.courses .passed{opacity:.23}
+.courses .plotted{stroke:#ffe24e;stroke-width:10;stroke-dasharray:6 19}
+.oceanMap:not(.calm) .plotted{animation:sail 1.2s infinite linear}
+@keyframes sail{to{stroke-dashoffset:-50}}
+.port{width:240px;height:176px;background:none;position:absolute;translate:-50% -50%;overflow:visible}
+.portArt{position:absolute;width:100%;height:100%;bottom:9%;filter:drop-shadow(0 9px 7px #003169a6);transition:scale .25s}
+.port span{position:absolute;bottom:0;border:2px solid #80cbe8;border-radius:22px;background:linear-gradient(#29457d,#112243);box-shadow:0 0 0 3px #152241,0 5px 0 2px #0c1b3b;padding:1px 17px 3px;white-space:nowrap;font-size:25px;line-height:1.38}
+.port.future .portArt{filter:drop-shadow(0 6px 6px #02214990) saturate(.8) brightness(.86)}
+.port.skipped{opacity:.5}
+.port.keep{width:313px;height:228px}
+.port.keep span{background:linear-gradient(#733fac,#2b1848);color:#ffceff;border-color:#ffbffd;font-size:29px}
+.wyrm{position:absolute;top:-26%;left:24%;width:53%;filter:drop-shadow(0 6px 4px #2e0056)}
+.oceanMap:not(.calm) .wyrm{animation:dragonHover 3s ease-in-out infinite alternate}
+@keyframes dragonHover{to{translate:0 -14px;rotate:3deg}}
+.port.visited span,.port.here span{border-color:#71ffe0;color:#84ffe9}
+.port.open span{border-color:#ffda62;color:#ffea9a}
+.port.inspect .portArt{filter:drop-shadow(0 0 3px #fff497) drop-shadow(0 0 13px #ffc80a);scale:1.07}
+.port.inspect span{color:#552212;text-shadow:0 2px 0 #fff1ab;background:linear-gradient(#ffef77,#ffa316);border-color:#fff2a8;box-shadow:0 0 0 4px #73330c,0 5px 0 4px #482316}
+.port i{position:absolute;top:-11px;width:36px;height:27px;background:#ffdf35;clip-path:polygon(0 0,50% 24%,100% 0,50% 100%)}
+.oceanMap:not(.calm) .port i{animation:mark .72s ease-in-out infinite alternate}
+@keyframes mark{to{translate:0 -11px}}
+.portInfo{position:absolute;bottom:3%;left:50%;translate:-50% 0;width:1440px;min-height:142px;display:grid;grid-template-columns:108px 1.2fr 1fr 293px;align-items:center;gap:14px;padding:16px 31px 21px 17px;border:4px solid #ffdf86;border-radius:37px;background:linear-gradient(165deg,#244579f7,#0a2143f7 72%);box-shadow:inset 0 0 0 4px #846047,inset 0 0 20px #010b21,0 0 0 5px #14203e,0 9px 0 3px #09132f,0 10px 30px #011342;text-align:left}
+.portInfo>img{width:105px;height:105px;filter:drop-shadow(0 5px 4px #011637)}
+.portBrief,.portPrize{font-size:22px;color:#d1edff;line-height:1.56}
+.portBrief strong,.portPrize strong{color:#ffde75;font-size:31px}
+.portBrief span{margin-left:18px;font-size:22px;color:#ffeab0}
+.portPrize{border-left:2px solid #89bbd76e;padding-left:28px}
+.portPrize strong{font-size:26px;color:#84ffe1}
+.embark{width:100%;font-size:31px;min-height:82px;padding:9px;white-space:nowrap}
+.wonPrize{position:absolute;left:50%;translate:-50% 0;bottom:calc(3% + 158px);color:#96ffe4;padding:4px 28px;border-width:2px;font-size:22px;box-shadow:0 3px 0 #0d234a}
+.short .port:not(.keep){width:214px;height:152px}
+.short .port span{font-size:24px}
+.short .portInfo{min-height:121px;padding-block:7px 11px}
+.short .chartTitle{top:4px}
+.short .chartTitle h1{font-size:57px!important}
+.short .wonPrize{bottom:calc(3% + 133px);font-size:20px}
+.short .chartFunds{top:112px}
+#dialog.medals{width:1300px;max-width:none;padding:18px 36px 29px}
+#dialog.medals h1{margin-bottom:6px}
+.routesWon{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:17px}
+.badgeRoute{border:2px solid #4d6c87;border-radius:18px;background:#0e233f;font-size:18px;color:#cfefff;padding:3px}
+.badgeRoute img{width:63px;height:42px}
+.badgeRoute b{display:block}
+.badgeRoute:not(.cleared){filter:saturate(.66)}
+.badgeRoute.cleared{border-color:#f6cb5c;background:linear-gradient(#593675,#342948)}
+#dialog.atlas{width:1480px;max-width:none}
+.islands{grid-template-columns:repeat(4,1fr)}
+.island:first-child{background:linear-gradient(#5b2e52,#251939)}
+.island:first-child img{object-position:top}
+.island em{font-size:19px;right:10px}
+.duels{grid-template-columns:repeat(5,1fr);gap:11px}
+.duel{padding-left:97px}
+.duel img{width:88px}
+.duel b{font-size:24px}
+.duel span{font-size:17px}

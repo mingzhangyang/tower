@@ -835,7 +835,7 @@ test('migrate a V6 fight with no relics, preserve settings and wait until future
   const old=Save.fresh();old.version=6;old.last='caldera';delete old.discovered;delete old.visited;
   old.mastery[1]=14;old.records.isle={wave:10,life:17};old.runs.caldera=Save.snapshot(g);
   const migrated=Save.decode(JSON.stringify(old)),copy=Save.restore(migrated.runs.caldera);
-  assert.equal(migrated.version,8);assert.deepEqual(migrated.mastery,old.mastery);
+  assert.equal(migrated.version,9);assert.deepEqual(migrated.mastery,old.mastery);
   assert.deepEqual(migrated.records,old.records);
   copy.embark();assert.equal(copy.voyage.offer,null);
   advance(copy,600);advance(g,600);
@@ -1063,7 +1063,7 @@ test('V7 migration preserves records, relic drafts and independent trial slots',
   old.runs.caldera=Save.snapshot(voyageGame());
   old.runs.trial7=Save.snapshot(heroFight(2,7));
   const saved=Save.decode(JSON.stringify(old));
-  assert.deepEqual(saved,{...old,version:8,deepest:0,highScore:0});
+  assert.deepEqual(saved,{...old,version:9,deepest:0,highScore:0});
 });
 test('invalid abyss records, ranks, gates and elite timers are rejected at import',()=>{
   const g=castingGate(),book=Save.fresh();at(g,568,11);
@@ -1082,4 +1082,201 @@ test('late boss health and damage remain finite and survive a checkpoint',()=>{
   assert.ok(e.max>1e8);
   g.damage(e,e.max*.25,'hero');
   assert.equal(roundtrip(g).boss.hp,e.hp);
+});
+
+// V9 runs share a battlefield with a campaign or the abyss, never a save slot.
+function fleet(){
+  const g=new Battle(undefined,'expedition');
+  g.recruit(0);g.embark();return g;
+}
+test('a pending departure locks combat, accepts only the next column and cannot be redrawn',()=>{
+  const g=fleet();
+  assert.equal(Save.key(g),'expedition');
+  g.voyage.take(g,0);g.start();assert.equal(g.state,'ready');
+  assert.equal(g.atSea,true);assert.equal(g.order,'');
+  for(const id of [-1,.5,2,8,'0',NaN])assert.equal(g.land(id),false);
+  const copy=roundtrip(g);assert.ok(copy.land(1));
+  assert.equal(copy.stage,stages.caldera);
+  assert.equal(copy.land(0),false);
+  copy.start();assert.equal(copy.state,'fight');assert.equal(copy.land(2),false);
+  advance(copy,101);roundtrip(copy);
+});
+test('all 16 route codes produce legal opponents, carry a single fleet and end with the dragon',()=>{
+  const journal=Save.fresh();
+  for(let code=0;code<16;code++){
+    const g=fleet();g.voyage.take(g,0);
+    const tower=g.slots[1],hero=g.hero;hero.xp=90;hero.specialize(1);
+    g.upgrade(1);g.upgrade(1,1);
+    for(let n=0;n<5;n++){
+      g.wave=2*n+1;
+      g.opened.add(320);tower.lock=77;tower.charge=4;
+      assert.equal(g.atSea,true);
+      assert.ok(g.land(n===4?8:n*2+(code>>(3-n)&1)));
+      assert.equal(g.depth,undefined);
+      assert.equal(hero,g.hero);assert.equal(hero.path,1);assert.equal(hero.xp,90);
+      assert.equal(tower,g.slots[1]);assert.equal(tower.branch,1);assert.equal(tower.lock,undefined);
+      assert.equal(g.opened.size,0);assert.equal(hero.x,g.stage.high[g.stage.fork-18].x);
+      for(let i=0;i<2;i++){
+        g.wave=2*n+1+i;
+        const kinds=Array.from(g.order,c=>parseInt(c,13));
+        assert.ok(kinds.length>0&&kinds.every(k=>k>=0&&k<=12));
+        const bosses=kinds.filter(bossKind);
+        assert.equal(bosses.length,Number(i===1&&n>=2));
+        if(g.wave===10)assert.deepEqual(bosses,[12]);
+      }
+    }
+    assert.equal(g.expedition.code,code);assert.equal(g.arena,'storm');
+    assert.deepEqual(roundtrip(g).formation,g.formation);
+    g.state='won';g.life=20;Save.award(journal,g);
+    g.life=1;Save.award(journal,g);
+    assert.equal(journal.medals[code],3);
+    assert.equal(new Battle(undefined,'abyss').descend(g),false);
+  }
+  assert.equal(journal.furthest,10);
+  assert.deepEqual(journal.medals,Array(16).fill(3));
+  assert.deepEqual(journal.records,Save.fresh().records);
+  assert.deepEqual(Save.decode(JSON.stringify(journal)),journal);
+});
+function clearStop(g,id){
+  assert.ok(g.land(id));
+  for(let w=0;w<2;w++){
+    if(g.voyage.offer)g.voyage.take(g,0);
+    if(g.state==='pick')g.choose(g.choices[0]);
+    g.start();assert.equal(g.state,'fight');
+    g.spawn=g.order.length;g.tick(1/60);
+    if(g.state==='pick')g.choose(g.choices[0]);
+  }
+}
+test('stop rewards apply once after both waves, stack with equipment and survive crossings',()=>{
+  const g=fleet(),h=fleet();
+  g.voyage.take(g,0);h.voyage.take(h,0);
+  const base=g.stats(g.slots[1]);
+  clearStop(g,0);clearStop(h,1);
+  assert.equal(g.gold-h.gold,140);assert.equal(h.stats(h.slots[1]).dmg,Math.round(1.16*base.dmg));
+  assert.equal(g.stats(g.slots[1]).dmg,base.dmg);
+  assert.equal(g.cooldown,26);clearStop(g,2);clearStop(h,3);
+  assert.equal(g.cooldown,21);assert.ok(h.stats(h.slots[1]).range>base.range);
+  g.life=h.life=10;clearStop(g,4);clearStop(h,5);
+  assert.equal(h.life,13);
+  const foe=at(h,351,3);h.damage(foe,100,'hero');assert.equal(foe.max-foe.hp,160);h.enemies=[];
+  g.life=12;const before=g.gold;clearStop(g,6);clearStop(h,7);
+  assert.equal(g.life,18);assert.equal(g.gold-before,240+90+95);
+  assert.ok(h.stats(h.slots[1]).delay<base.delay);
+  const copy=roundtrip(g);
+  assert.ok(copy.land(8));copy.voyage.take(copy,0);copy.start();copy.move(1,4);
+  assert.equal(copy.wireCD,copy.voyage.has(7)?4:8);
+  assert.equal(copy.arena,'storm');
+});
+function dragonFight(){
+  const g=new Battle(undefined,'abyss',12);
+  g.recruit(1);g.embark();g.start();g.spawn=1;g.timer=30;
+  const e=at(g,531,12,6);e.nextCast=0;advance(g,1);return g;
+}
+test('dragon targeting survives a checkpoint, ignores surge and rewards either drag direction during cooldown',()=>{
+  for(const reverse of [true,false]){
+    const g=roundtrip(dragonFight()),e=g.boss;
+    assert.equal(Save.key(g),'trial12');assert.equal(g.depth,undefined);
+    const [a,b]=e.cast.pads;assert.notEqual(a,b);
+    assert.ok(g.surge());assert.ok(e.cast);
+    g.wireCD=9;const hp=e.hp,t=g.slots[a];
+    if(reverse)g.move(b,a);else g.move(a,b);
+    assert.equal(e.cast,null);assert.ok(e.stun>0);
+    assert.equal(e.hp,hp-e.max*.125);assert.equal(g.slots[b],t);
+    assert.ok(g.wire);assert.equal(g.wireCD,12);
+    g.move(a,b);assert.equal(e.hp,hp-e.max*.125);
+    roundtrip(g);
+  }
+});
+test('a missed pair seals only the two moving platforms, heals the dragon and expires on the combat clock',()=>{
+  const g=dragonFight(),e=g.boss,ids=e.cast.pads;
+  const others=g.pads.map((_,i)=>i).filter(i=>!ids.includes(i));
+  g.move(others[0],others[1]);assert.ok(e.cast);
+  e.hp=e.max*.5;e.cast.left=.01;advance(g,1);
+  assert.equal(e.cast,null);
+  assert.equal(e.hp,e.max*.5+e.max*.065);
+  assert.equal(g.pads.filter(p=>p.sealed).length,2);
+  for(const i of ids)assert.equal(g.pads[i].sealed,4.5);
+  const copy=roundtrip(g);
+  advance(copy,270);
+  assert.ok(copy.pads.every(p=>!p.sealed));
+});
+test('one remaining tower can still ground the storm',()=>{
+  const g=dragonFight();g.slots.fill(null);g.slots[2]=newTower(0);
+  const e=g.boss;e.cast=null;e.nextCast=0;
+  advance(g,1);assert.equal(e.cast.pads[0],2);
+  g.move(...e.cast.pads);assert.equal(e.cast,null);
+});
+test('playing the dragon trial with the starting towers requires counterplay',()=>{
+  for(const reflect of [false,true]){
+    const g=new Battle(undefined,'abyss',12);
+    g.recruit(0);g.embark();g.start();
+    for(let i=0;i<5400&&g.state==='fight';i++){
+      if(reflect&&g.boss?.cast&&g.boss.cast.left<2.1)g.move(...g.boss.cast.pads);
+      g.tick(1/60);
+    }
+    assert.equal(g.state,reflect?'won':'lost');
+    if(reflect){
+      const b=Save.fresh();Save.award(b,g);
+      assert.deepEqual(Save.decode(JSON.stringify(b)).wins,[12]);
+      assert.equal(b.furthest,0);
+    }
+  }
+});
+test('V8 records, abyss ranks, medals and state are isolated when upgrading',()=>{
+  const old=Save.fresh();old.version=8;delete old.medals;delete old.furthest;
+  const g=castingGate();g.depth.ranks=[1,2,3];old.highScore=3251;old.deepest=14;
+  old.last='abyss';old.runs.abyss=Save.snapshot(g);old.wins=[5,8];
+  const b=Save.decode(JSON.stringify(old));
+  assert.deepEqual(b,{...old,version:9,medals:Array(16).fill(0),furthest:0});
+  b.runs.expedition=Save.snapshot(fleet());b.runs.trial12=Save.snapshot(dragonFight());
+  assert.deepEqual(Save.decode(JSON.stringify(b)),b);
+});
+test('reject impossible crossings, invalid awards and corrupt thunder targets before replacing a journal',()=>{
+  const b=Save.fresh(),g=fleet();g.land(0);
+  b.runs.expedition=Save.snapshot(g);b.runs.trial12=Save.snapshot(dragonFight());
+  for(const corrupt of [r=>r.medals[1]=4,r=>r.wins=[9],r=>r.runs.expedition.path=[8],r=>r.runs.expedition.path=[1],
+    r=>r.runs.expedition.path=[0,2],r=>r.runs.expedition.wave=7,r=>r.runs.expedition.depth={},
+    r=>r.runs.trial12.enemies[0].cast.pads=[1,1],r=>r.runs.trial12.enemies[0].cast.pads=[0,8],
+    r=>r.runs.trial12.enemies[0].cast.duration=-1,r=>r.runs.trial12.enemies[0].cast.left=12]){
+    const file=JSON.parse(JSON.stringify(b));corrupt(file);
+    assert.throws(()=>Save.decode(JSON.stringify(file)));
+  }
+});
+test('a full ten-wave expedition reloads between every stop, gift and encounter and awards one medal',t=>{
+  t.mock.method(Math,'random',()=>.42);
+  let g=fleet();
+  const b=Save.fresh();
+  for(let wave=1;wave<=10;wave++){
+    assert.equal(g.wave,wave);
+    if(g.state==='pick'){
+      g=roundtrip(g);g.choose(g.choices[0]);
+    }
+    if(g.atSea){
+      g=roundtrip(g);
+      assert.ok(g.land([1,3,4,7,8][g.expedition.path.length]));
+    }
+    if(g.voyage.offer){
+      g=roundtrip(g);g.voyage.take(g,0);
+    }
+    if(g.hero.canSpec)g.hero.specialize(0);
+    for(const [i,type] of [[2,3],[0,2],[3,2],[6,2],[5,3],[7,3]])g.build(i,type);
+    for(const i of [2,1,0,3,6,5,4,7]){
+      if(g.slots[i]?.level===1)g.upgrade(i);
+      if(g.slots[i]?.level===2)g.upgrade(i,i%3);
+    }
+    g.start();
+    for(let j=0;j<4800&&g.state==='fight';j++){
+      if(g.boss?.kind===12&&g.boss.cast)g.move(...g.boss.cast.pads);
+      else if(g.boss?.cast||g.enemies.some(e=>e.s>1280))g.surge();
+      if(g.enemies.length>3||g.boss)g.hero.cast(g);
+      g.tick(1/60);
+      if(j===400&&g.state==='fight')g=roundtrip(g);
+    }
+    assert.ok(['ready','pick','won'].includes(g.state));
+    Save.award(b,g);
+  }
+  assert.equal(g.state,'won');assert.equal(g.hero.path,0);
+  assert.equal(g.boons.size,3);assert.equal(g.voyage.owned.length,4);
+  assert.equal(b.medals.filter(Boolean).length,1);
+  assert.equal(b.medals[13],Save.stars(g.life));assert.equal(b.mastery[0],10);
 });

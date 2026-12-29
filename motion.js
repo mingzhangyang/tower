@@ -54,15 +54,15 @@ function hitFeedback(e,amount,{source,from}){
 }
 function drawBody(e){
   const {kind,size:w}=e,hit=hits.get(e);
-  const phase=e.s*[.133,.112,.069,.101,.055,.048,.047,.053,.048,.118,.062,.147][kind]+e.id*2;
-  const step=Math.sin(phase),lift=[4,9,2,6,7,4,6,5,10,5,8,6][kind];
-  const bob=[4,6,8,10].includes(kind)?12+step*lift:Math.abs(step)*lift;
+  const phase=e.s*[.133,.112,.069,.101,.055,.048,.047,.053,.048,.118,.062,.147,.066][kind]+e.id*2;
+  const step=Math.sin(phase),lift=[4,9,2,6,7,4,6,5,10,5,8,6,13][kind];
+  const bob=[4,6,8,10,12].includes(kind)?12+step*lift:Math.abs(step)*lift;
   const t=hit?(game.clock-hit.time)/.24:1;
   const jolt=t>=1||reduced||e.frozen?0:Math.sin(t*5.6)*Math.pow(1-t,2)*2.45;
   const dx=jolt?hit.dx*jolt:0,dy=jolt?hit.dy*jolt:0;
   ctx.save();
   ctx.translate(e.x+dx,e.y+5-bob+dy-Math.abs(jolt)*3);
-  ctx.rotate([.099,.13,.055,.085,.09,.044,.076,.05,.06,.08,.087,.12][kind]*Math.cos(phase)+dx*.012);
+  ctx.rotate([.099,.13,.055,.085,.09,.044,.076,.05,.06,.08,.087,.12,.079][kind]*Math.cos(phase)+dx*.012);
   if(e.flash&&hit&&!reduced)ctx.filter='brightness('+(1+e.flash*9)+')';
   imageAt('e'+kind,0,0,w);
   ctx.restore();

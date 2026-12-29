@@ -4,7 +4,7 @@ const sprites={};
 const artURL=id=>window.inlineArt?.[id] || 'assets/'+id+'.webp';
 function loadArt(){
   const variants=branches.flatMap((row,type)=>row.map((_,branch)=>towerIcon({type,branch})));
-  return Promise.all([...relics.map(r=>'r'+r.id),...roster.flatMap((_,i)=>['h'+i,'k'+i]),...variants,'bases',...Array.from({length:7},(_,i)=>'mount'+i),'isle','caldera','abyss','inlet',...Array.from({length:12},(_,i)=>'e'+i),'t0','t1','t2','t3','i0','i1','i2','i3'].map(id=>{
+  return Promise.all([...relics.map(r=>'r'+r.id),...roster.flatMap((_,i)=>['h'+i,'k'+i]),...variants,'bases',...Array.from({length:7},(_,i)=>'mount'+i),'isle','caldera','abyss','storm','inlet',...Array.from({length:beasts.length},(_,i)=>'e'+i),'t0','t1','t2','t3','i0','i1','i2','i3'].map(id=>{
     const img=sprites[id]=new Image();
     img.src=artURL(id);return img.decode();
   }));
@@ -78,7 +78,7 @@ function imageAt(id,x,y,w,h=w){
   ctx.drawImage(img,x-img.width*s/2,y-img.height*s,img.width*s,img.height*s);
 }
 function scenery(){
-  const {chests,id}=game.stage,image=sprites[id];
+  const {chests,id}=game.stage,image=sprites[game.arena];
   ctx.drawImage(image,0,0);
   if(oy>0){
     const extra=oy/ys;
@@ -288,7 +288,8 @@ function enemy(e){
   if(e.slow)ellipse(x,y,w*.47,w*.24,'#26baff66','#cdfaff',2.6);
   if(e.wet)ellipse(x,y,w*.5,w*.26,null,'#269eff',4);
   if(kind===6||kind===7)bossAura(e);
-  if(kind>=8)drawDeepEnemy(e);
+  if(kind===12)glow(x,y-82,134,e.cast?'#ffcd55ce':'#156dffb8');
+  else if(kind>=8)drawDeepEnemy(e);
   drawBody(e);
   if(game.tide.high&&onBridge(e)){
     const r=w*.43;
@@ -474,6 +475,6 @@ function render(dt){
     else effectArt(f);
   }
   labels.forEach(effectArt);
-  if(game.stage===abyss)drawGate();
+  if(game.stage===abyss){drawGate();drawStorm()}
   ctx.restore();
 }

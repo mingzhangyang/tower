@@ -2,7 +2,9 @@
 // its own radius, accelerating as it approaches the eye of the vortex.
 function drawAbyss(){
   const t=reduced?0:now,high=game.tide.high;
-  const light=high?'#55f8ff':'#e38aff';
+  const storm=game.arena==='storm';
+  if(storm)stormSky(t);
+  const light=storm?(high?'#ffaf51':'#ffc45b'):high?'#55f8ff':'#e38aff';
   ctx.save();ctx.translate(849,439);ctx.scale(1,.58);
   ctx.globalCompositeOperation='lighter';
   for(let j=0;j<6;j++){
@@ -17,10 +19,10 @@ function drawAbyss(){
   }
   for(let j=0;j<77;j++){
     const k=1-((t*.235+j*.73)%1),r=38+k*202,a=t*.82+j*7.23+3.1*k;
-    star(r*Math.cos(a),r*Math.sin(a),Math.sin(k*Math.PI)*(j%3+1.8),'#7fdfff');
+    star(r*Math.cos(a),r*Math.sin(a),Math.sin(k*Math.PI)*(j%3+1.8),storm?'#ffce44':'#7fdfff');
   }
   ctx.restore();
-  glow(1564,199,86+Math.sin(t*2)*11,'#ffde83b3');
+  glow(1564,storm?105:199,86+Math.sin(t*2)*11,'#ffde83b3');
   for(const [x,y] of [[698,294],[1194,416],[664,66],[281,695],[489,98],[1546,753],[990,56],[1208,706],[131,329]]){
     const b=.5+.5*Math.sin(t*2+x);
     glow(x,y,24+22*b,'#25efff60');star(x,y,7*b,'#ecffff');
@@ -128,17 +130,23 @@ function forgePanel(btn,row){
       (game.life===20?'灯塔已满血':'修复 3 点　'+coin+hpPrice)+'</button>',btn('intel','波次情报'),btn('close','返回战场','gold'));
 }
 function abyssIntel(btn,row){
-  const current=bossAt(game.wave),b=beasts[current],n=Math.ceil(game.wave/5)*5;
+  const x=game.expedition,port=x?.current;
+  const n=x?2*x.path.length:game.trial?game.wave:Math.ceil(game.wave/5)*5;
+  const current=x?waveBoss(x.plan(n)[0]):game.trial||bossAt(game.wave);
+  const b=beasts[current];
+  const portrait=b?'e'+current:chartIcon(x.path.at(-1));
+  const caption=b?'第 '+n+' 波　'+b.name:port.name;
+  const tip=b?b.tip:port.hazard;
   const ids=[0,1,2,3,4,9,10,11],d=game.depth;
   const unit=id=>{
-    const m=beasts[id],count=game.order.split(id.toString(12).toUpperCase()).length-1;
+    const m=beasts[id],count=game.order.split(spawnCode(id)).length-1;
     return '<div class="abyUnit '+(count?'':'empty')+'"><img src="'+artURL('e'+id)+'" alt=""><b>'+m.name+' ×'+count+'</b><span>'+m.desc+'</span></div>';
   };
-  return '<h1>'+ (d?'深渊第 '+game.wave+' 波':'首领试炼')+'</h1>'+
-    '<div class="nextLord"><img src="'+artURL('e'+current)+'"><div><b>第 '+n+' 波　'+b.name+'</b><br>'+b.tip+'</div></div>'+
+  return '<h1>'+ (x?port.name+' · 第 '+game.wave+' 波':d?'深渊第 '+game.wave+' 波':'首领试炼')+'</h1>'+
+    '<div class="nextLord"><img src="'+artURL(portrait)+'"><div><b>'+caption+'</b><br>'+tip+'</div></div>'+
     '<div class="abyRoster">'+ids.map(unit).join('')+'</div>'+
-    (d?'当前 '+d.score+' 分　·　个人最佳 '+journal.deepest+' 波 / '+journal.highScore+' 分':'守住本波并击败海妖，海妖逃脱立即失败')+
-    row(btn('forecast','潮汐预报'),d?btn('smith','深渊星炉'):'',btn('close','返回战场','gold'));
+    (x?'守住奖励　'+port.prize+' · '+port.perk:d?'当前 '+d.score+' 分　·　个人最佳 '+journal.deepest+' 波 / '+journal.highScore+' 分':'守住本波并击败首领，首领逃脱立即失败')+
+    row(btn('forecast','潮汐预报'),x?btn('chart','远征航线'):d?btn('smith','深渊星炉'):'',btn('close','返回战场','gold'));
 }
 function depthHUD(){
   const d=game.depth,b=$('forge');

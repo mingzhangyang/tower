@@ -1,7 +1,12 @@
 // World coordinates are measured on the island, with foreshortening on the y axis.
 const squash=.76;
 const dist=(a,b)=>Math.hypot(a.x-b.x,(a.y-b.y)/squash);
-const bossKind=kind=>kind>=5&&kind<=8;
+const bossKind=kind=>(kind>=5&&kind<=8)||kind===12;
+// The spawn string stores one base-13 digit per enemy (A priest, B eel, C dragon).
+const spawnCode=kind=>kind.toString(13).toUpperCase();
+const waveBoss=order=>beasts.findIndex((_,i)=>bossKind(i)&&order.includes(spawnCode(i)));
+const {Expedition,ports,dragon,dragonTrial,stormStep,ground}=
+  (typeof module==='undefined'?makeExpedition:require('./expedition'))();
 const {Hero,roster,landing}=(typeof module==='undefined'?makeHeroes:require('./heroes'))(dist,bossKind);
 const {Voyage,relics,schools,encounters,winds}=(typeof module==='undefined'?makeVoyage:require('./voyage'))(dist);
 const pads=[[276,214],[508,305],[465,622],[621,656],[940,367],[1047,654],[1136,478],[1309,202]].map(([x,y])=>({x,y}));
@@ -120,7 +125,7 @@ const calderaWaves=[
 ];
 const {abyss,abyssBeasts,abyssTrial,abyssWave,bossAt,Depth,eliteStep,portalStep}=
   (typeof module==='undefined'?makeAbyss:require('./abyss'))(sampleRoad,dist,bossKind);
-beasts.push(...abyssBeasts);
+beasts.push(...abyssBeasts,dragon);
 const stages={
   abyss,
   isle:{id:'isle',name:'灯塔岛',pads,raftHigh:{x:356,y:650},high:road,low:causeway,fork,waves,
@@ -134,7 +139,7 @@ const stages={
 // Trials replay the campaign wave with an editable defense. The same combat
 // rules, health, skill timers and victory condition apply.
 const trials={
-  8:abyssTrial,
+  12:dragonTrial,8:abyssTrial,
   5:{map:'isle',wave:10,gold:700,towers:[[1,0,0],[2,3,0],[4,1,1],[3,2,0]]},
   6:{map:'caldera',wave:5,gold:370,towers:[[1,0],[2,3],[4,1]]},
   7:{map:'caldera',wave:10,gold:600,towers:[[1,2,1],[2,3,0],[0,0,1],[3,0,0],[4,3,1],[6,1,1]]}
@@ -173,7 +178,8 @@ function muzzle(t,p,port=0){
 class Battle{
   constructor(event=()=>{},map='isle',trial=0){
     const preset=trials[trial];
-    this.stage=stages[preset?.map||map];
+    if(map==='expedition'&&!trial)this.expedition=new Expedition();
+    this.stage=stages[preset?.map||(this.expedition?'isle':map)];
     this.trial=trial;
     if(this.stage===abyss&&!trial)this.depth=new Depth();
     this.emit=event;
@@ -209,18 +215,25 @@ class Battle{
     return true;
   }
   get route(){return this.tide.high?this.stage.high:this.stage.low}
+  get arena(){return this.trial===12||this.expedition?.current===ports[8]?'storm':this.stage.id}
+  get locationName(){return this.expedition?.current?.name||(this.trial===12?ports[8].name:this.stage.name)}
+  get atSea(){return !!this.expedition?.pending(this)}
+  land(id){return this.expedition?.land(this,id,stages)??false}
+  earned(id){return !!this.expedition?.earned(this,id)}
   get formation(){
+    if(this.expedition)return this.expedition.plan(this.wave);
+    if(this.trial===12)return ports[8].waves[1];
     if(this.stage!==abyss)return this.stage.waves[this.wave-1];
     if(this.planNumber!==this.wave){
       this.planNumber=this.wave;this.plan=abyssWave(this.wave);
     }
     return this.plan;
   }
-  get order(){return this.formation[0]}
+  get order(){return this.formation?.[0]||''}
   // A campaign victory can carry its actual defenses to wave 11. Leave
   // transient battlefield state, route coordinates and completed chests behind.
   descend(previous){
-    if(!this.depth||this.wave!==1||this.state!=='ready'||this.clock||previous.state!=='won'||previous.trial||previous.depth)return false;
+    if(!this.depth||this.wave!==1||this.state!=='ready'||this.clock||previous.state!=='won'||previous.trial||previous.depth||previous.expedition)return false;
     this.wave=11;this.prepareTide();this.depth.cores=2;
     this.slots=previous.slots.map(t=>t?{...t}:null);
     for(const t of this.slots)if(t){delete t.lock;delete t.charge}
@@ -275,9 +288,9 @@ class Battle{
     const spec=branches[t.type][t.branch]||{};
     const prismBonus=spec.key==='prism'&&this.boons.has(3)?1.25:1;
     return {...base,...spec,
-      range:Math.round((base.range+lv*19+(spec.range||0))*(t.type===1&&this.boons.has(1)?1.25:1)*(boost?1.15:1)*(this.voyage?.wind==='mist'?.85:1)),
-      delay:base.delay/(1+.1*(this.depth?.ranks[1]||0))*(spec.delay||1)/(boost?1.15:1)/(1+lv*.1),
-      dmg:Math.round(base.dmg*(1+.15*(this.depth?.ranks[0]||0))*[1,1.75,2.94][lv]*(spec.power||1)*prismBonus*(this.boons.has(6)?1.12:1)*(t.type===0&&this.boons.has(0)?1.4:1)),
+      range:Math.round((base.range+lv*19+(spec.range||0))*(t.type===1&&this.boons.has(1)?1.25:1)*(boost?1.15:1)*(this.voyage?.wind==='mist'?.85:1)*(this.earned(3)?1.15:1)),
+      delay:base.delay/(this.earned(7)?1.25:1)/(1+.1*(this.depth?.ranks[1]||0))*(spec.delay||1)/(boost?1.15:1)/(1+lv*.1),
+      dmg:Math.round(base.dmg*(this.earned(1)?1.16:1)*(1+.15*(this.depth?.ranks[0]||0))*[1,1.75,2.94][lv]*(spec.power||1)*prismBonus*(this.boons.has(6)?1.12:1)*(t.type===0&&this.boons.has(0)?1.4:1)),
       price:Math.round(base.cost*(lv+1)*.9),refund:Math.floor(t.spent*.75)
     };
   }
@@ -305,12 +318,14 @@ class Battle{
     this.gold+=this.stats(this.slots[i]).refund;this.slots[i]=null;this.emit('sell',this.pads[i]);
   }
   move(a,b){
+    if(a===b||(!this.slots[a]&&!this.slots[b]))return;
     this.modified=true;
     [this.slots[a],this.slots[b]]=[this.slots[b],this.slots[a]];
     this.emit('build',this.pads[b]);
-    if(this.state==='fight'&&!this.wireCD&&a!==b){
+    const reflect=this.state==='fight'&&ground(this,a,b);
+    if(this.state==='fight'&&(reflect||!this.wireCD)&&a!==b){
       this.wire={a:this.pads[a],b:this.pads[b],left:4,caught:new Set()};
-      this.wireCD=this.voyage?.has(7)?8:12;
+      this.wireCD=(this.voyage?.has(7)?8:12)-(this.earned(4)?4:0);
       this.voyage?.volley(this);
       if(this.hero?.id===2)this.hero.recharge(5);
     }
@@ -334,7 +349,7 @@ class Battle{
     }
   }
   start(){
-    if(this.state!=='ready'||this.voyage?.offer)return;
+    if(this.atSea||this.state!=='ready'||this.voyage?.offer)return;
     this.voyage?.volley(this);
     this.state='fight';this.spawn=0;this.timer=0;
     this.emit('start');
@@ -369,6 +384,7 @@ class Battle{
     this.emit('disrupt',e);
   }
   bossAction(e,dt){
+    if(e.kind===12)return stormStep(this,e,dt);
     if(e.kind===8)return portalStep(this,e,dt);
     e.dash=Math.max(0,e.dash-dt);
     if(e.cast){
@@ -403,7 +419,7 @@ class Battle{
     }
     this.emit('cast',e);
   }
-  get cooldown(){return Math.max(8,(this.boons.has(4)?14:26)-(this.depth?.ranks[2]||0))}
+  get cooldown(){return Math.max(8,(this.boons.has(4)?14:26)-(this.depth?.ranks[2]||0)-(this.earned(2)?5:0))}
   surge(){
     if(this.state!=='fight'||this.skill>0||!this.enemies.length)return false;
     this.skill=this.cooldown;
@@ -411,7 +427,7 @@ class Battle{
     if(!this.tide.high||this.tide.left<surgeLock)this.setTide(true,surgeLock);
     for(let e of this.enemies){
       if(e.hp<=0)continue;
-      if(e.cast)this.interrupt(e);
+      if(e.cast&&e.kind!==12)this.interrupt(e);
       if(e.dash)e.dash=0;
       if(this.voyage?.has(2))this.immobilize(e,'frozen',1.6);
       e.wet=6;e.push=.7;e.back=Math.min(e.s,(this.boons.has(4)?570:285)*(bossKind(e.kind)?.55:1));
@@ -421,7 +437,7 @@ class Battle{
   }
   damage(e,n,source,from){
     if(e.hp<=0)return;
-    if(source==='hero'&&this.depth)n*=1+.3*this.depth.ranks[2];
+    if(source==='hero')n*=1+.3*(this.depth?.ranks[2]||0)+(this.earned(5) ? .6 : 0);
     const before=e.hp;
     const armored=e.kind===7&&!e.rage&&!e.wet;
     let hit=n*(e.wet&&this.voyage?.has(3)?1.15:1)*(e.exposed?1.2:1)*(armored?.68:1);
@@ -623,7 +639,7 @@ class Battle{
     const [order,delay,mult]=this.formation;
     this.timer-=dt;
     if(this.spawn<order.length&&this.timer<=0){
-      this.spawnEnemy(parseInt(order[this.spawn++],12),mult);
+      this.spawnEnemy(parseInt(order[this.spawn++],13),mult);
       this.timer+=delay;
     }
     this.voyage?.step(this,dt);
@@ -636,7 +652,7 @@ class Battle{
       if(e.poison){this.damage(e,e.venom*dt*(this.boons.has(2)?2:1))}
       else e.venom=0;
       if(e.hp<=0)continue;
-      if(e.kind>=9)eliteStep(this,e,dt);
+      if(e.kind>=9&&e.kind<=11)eliteStep(this,e,dt);
       else if(e.kind>=6)this.bossAction(e,dt);
       const before=e.s;
       const wading=this.tide.high&&onBridge(e);
@@ -696,8 +712,8 @@ class Battle{
       for(const p of this.pads)p.sealed=0;
       this.shots=[];this.pools=[];this.wire=null;this.wireCD=0;this.slots.forEach(t=>{if(t)t.cd=t.recoil=0});
       this.hero?.rest();
-      if(this.trial||!this.depth&&this.wave===this.stage.waves.length){this.state='won';this.emit('end');return}
-      this.depth?.clear(this);
+      if(this.trial||!this.depth&&this.wave===10){this.state='won';this.emit('end');return}
+      this.depth?.clear(this);this.expedition?.clear(this);
       const reward=55+Math.min(this.wave,10)*5;
       this.gold+=reward;this.skill=Math.max(0,this.skill-8);
       this.state=this.wave<=9&&this.wave%3===0?'pick':'ready';this.wave++;
@@ -713,4 +729,4 @@ class Battle{
   }
 }
 
-if(typeof module!=='undefined')module.exports={Battle,Depth,bossKind,bossAt,abyssWave,Voyage,relics,schools,encounters,winds,Hero,roster,landing,stages,trials,beasts,mountFrame,muzzle,mountIndex,branches,reactions,newTower,pads,road,waves,causeway,fork,bridgeEnd,onBridge,tidePeriod,surgeLock};
+if(typeof module!=='undefined')module.exports={Battle,Expedition,ports,Depth,bossKind,bossAt,abyssWave,Voyage,relics,schools,encounters,winds,Hero,roster,landing,stages,trials,beasts,mountFrame,muzzle,mountIndex,branches,reactions,newTower,pads,road,waves,causeway,fork,bridgeEnd,onBridge,tidePeriod,surgeLock};

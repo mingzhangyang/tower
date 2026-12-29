@@ -100,9 +100,9 @@ function bossAura(e){
   }
 }
 function drawThreats(){
-  const cast=game.boss?.cast;
+  const boss=game.boss,cast=boss?.kind===7?boss.cast:null;
   game.pads.forEach((p,index)=>{
-    const marked=cast?.pads?.includes(index);
+    const marked=cast?.pads.includes(index);
     if(!marked&&!p.sealed)return;
     const {x,y}=p;
     ctx.save();ctx.translate(x,y);
