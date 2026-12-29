@@ -2,14 +2,16 @@
 // regain object identity on load. Particles and audio are intentionally transient.
 const Save=(()=>{
   const sim=typeof module==='undefined'?{Battle,Hero,beasts,branches,Voyage,winds,bossKind,Expedition,ports}:require('./battle');
+  const fleetAPI=typeof module==='undefined'?Fleet:require('./fleet');
   const slots=['caldera','isle','trial5','trial6','trial7','abyss','trial8','expedition','trial12'];
   const key=g=>g.expedition?'expedition':g.trial?'trial'+g.trial:g.stage.id;
-  const fresh=()=>({version:9,medals:Array(16).fill(0),furthest:0,deepest:0,highScore:0,discovered:[],visited:[],last:'expedition',runs:{},mastery:[0,0,0,0],gifts:[],wins:[],
+  const fresh=()=>({version:10,fleet:fleetAPI.fresh(),medals:Array(16).fill(0),furthest:0,deepest:0,highScore:0,discovered:[],visited:[],last:'expedition',runs:{},mastery:[0,0,0,0],gifts:[],wins:[],
     records:{isle:{wave:0,life:0},caldera:{wave:0,life:0}},settings:null});
   const stars=life=>life===20?3:life>=10?2:life>0?1:0;
   function award(book,g){
     const completed=g.state==='won'?g.wave:g.wave-1;
     book.mastery[g.hero.id]++;
+    g.payout=fleetAPI.reward(book.fleet,completed,g.state==='won');
     if(g.expedition){
       book.furthest=Math.max(book.furthest,completed);
       const id=g.expedition.code;
@@ -31,7 +33,7 @@ const Save=(()=>{
     const w=g.wire;
     return JSON.parse(JSON.stringify({
       path:g.expedition?.path,depth:g.depth,voyage:g.voyage,map:g.stage.id,trial:g.trial,state:g.state,wave:g.wave,gold:g.gold,life:g.life,kills:g.kills,
-      clock:g.clock,uid:g.uid,spawn:g.spawn,timer:g.timer,skill:g.skill,wireCD:g.wireCD,
+      fleetCD:g.fleetCD,clock:g.clock,uid:g.uid,spawn:g.spawn,timer:g.timer,skill:g.skill,wireCD:g.wireCD,
       modified:g.modified,opened:[...g.opened],boons:[...g.boons],choices:g.state==='pick'?g.choices:null,
       reactions:g.reactions,tide:g.tide,hero:g.hero,slots:g.slots,seals:g.pads.map(p=>p.sealed),
       pools:g.pools,wire:w&&{a:g.pads.indexOf(w.a),b:g.pads.indexOf(w.b),left:w.left,caught:[...w.caught]},
@@ -126,6 +128,7 @@ const Save=(()=>{
     if(s.voyage!==undefined)g.voyage=loadVoyage(s.voyage,g);
     g.life=int(s.life,20,1);g.gold=int(s.gold,1e7);
     g.kills=int(s.kills,4e7);g.uid=int(s.uid,4e7);
+    g.fleetCD=s.fleetCD===undefined?0:num(s.fleetCD,0,28);
     g.modified=bool(s.modified);
     Object.assign(g,fields(s,'clock skill wireCD'));
     if(s.spawn!=null){
@@ -209,9 +212,9 @@ const Save=(()=>{
   function decode(text){
     check(text.length<2e6);
     const raw=JSON.parse(text),b=fresh();
-    const allowed=raw.version===9?slots:slots.slice(0,raw.version===8?7:5);
-    check([6,7,8,9].includes(raw.version)&&allowed.includes(raw.last));
-    if(raw.version===9){
+    const allowed=raw.version>=9?slots:slots.slice(0,raw.version===8?7:5);
+    check([6,7,8,9,10].includes(raw.version)&&allowed.includes(raw.last));
+    if(raw.version>=9){
       b.medals=list(raw.medals,16,16).map(n=>int(n,3));
       b.furthest=int(raw.furthest,10);
     }
@@ -224,7 +227,7 @@ const Save=(()=>{
     }
     b.last=raw.last;
     b.mastery=list(raw.mastery,4,4).map(n=>int(n,1e7));
-    b.wins=unique(raw.wins,raw.version===9?5:4,raw.version===9?12:raw.version===8?8:7);
+    b.wins=unique(raw.wins,raw.version>=9?5:4,raw.version>=9?12:raw.version===8?8:7);
     check(b.wins.every(sim.bossKind));
     b.gifts=list(raw.gifts,8).map(n=>int(n,7));
     if(raw.settings){
@@ -241,6 +244,12 @@ const Save=(()=>{
       check(allowed.includes(id)&&id===key(g));
       b.runs[id]=snapshot(g);
     }
+    if(raw.version===10){
+      const f=raw.fleet;
+      const amounts=a=>({sand:int(a.sand,1e12),crystal:int(a.crystal,1e12),xp:int(a.xp,1e12)});
+      b.fleet={...amounts(f),active:int(f.active,3),levels:list(f.levels,4,4).map(n=>int(n,5,1)),
+        tech:list(f.tech,3,3).map(n=>int(n,8)),legacy:f.legacy===null?null:amounts(f.legacy)};
+    }else fleetAPI.migrate(b);
     return b;
   }
   return {fresh,stars,award,snapshot,restore,decode,key};

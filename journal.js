@@ -1,9 +1,9 @@
-const saveKey='tidewatch.v9';
+const saveKey='tidewatch.v10';
 let journal=Save.fresh(),pendingImport,storageOK=true,protectSave=false,lastSave=0;
 function readJournal(){
   let raw;
   // Migrate by copying forward. The previous build keeps its own backup.
-  try{raw=localStorage.getItem(saveKey)??localStorage.getItem('tidewatch.v8')??localStorage.getItem('tidewatch.v7')??localStorage.getItem('tidewatch.v6')}
+  try{raw=localStorage.getItem(saveKey)??localStorage.getItem('tidewatch.v9')??localStorage.getItem('tidewatch.v8')??localStorage.getItem('tidewatch.v7')??localStorage.getItem('tidewatch.v6')}
   catch{storageOK=false}
   if(raw){
     try{journal=Save.decode(raw)}
@@ -58,14 +58,15 @@ function fileAction(val){
     saveNow();
     const a=document.createElement('a');
     a.href=URL.createObjectURL(new Blob([JSON.stringify(journal)],{type:'application/json'}));
-    a.download='Tidewatch-V9.json';a.click();
+    a.download='Tidewatch-V10.json';a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),5000);
   }else if(val==='import'){
     $('file').value='';$('file').click();
   }else if(val==='replace'&&pendingImport){
     journal=pendingImport;pendingImport=null;protectSave=false;applyOptions();
     loadSlot(journal.last);
-    if(!modal)notify(storageOK?'存档已导入':'已导入本次游戏，浏览器无法持久保存');
+    if(!modal&&journal.fleet.legacy)show('home');
+    else if(!modal)notify(storageOK?'存档已导入':'已导入本次游戏，浏览器无法持久保存');
   }else return false;
   return true;
 }

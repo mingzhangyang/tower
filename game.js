@@ -90,6 +90,7 @@ function onEvent(name,p,v,detail){
   if(['start','clear','end','gift'].includes(name))logProgress(name,p);
   if(['undertow','warp','seal','healer','mend','crack','boltRun'].includes(name)){abyssEvent(name,p,v);return}
   if(name==='ground'||name==='thunder'){stormEvent(name,p,v);return}
+  if(name==='flagship')return fleetEffects(p,v);
   if(name==='treasure'){discover(p,v);return}
   if(name==='resonate'){resonate(p);return}
   if(name==='relic'){relicEffect(p,v);return}
@@ -228,7 +229,7 @@ function onEvent(name,p,v,detail){
     else if(game.voyage.offer)openTreasure();
     else{
       const unlock=roster.find(r=>r.unlock===totalWaves());
-      notify('守住第 '+(game.wave-1)+' 波 · +'+p+' 金币'+(game.depth&&(game.wave-1)%5===0?'　星核 +1':unlock?'　解锁 '+unlock.name:game.hero.canSpec?'　点头像选择专精':''),2900);
+      notify('守住第 '+(game.wave-1)+' 波 · +'+p+' 金币　'+income(game.payout)+(game.depth&&(game.wave-1)%5===0?'　星核 +1':unlock?'　解锁 '+unlock.name:game.hero.canSpec?'　点头像选择专精':''),2900);
     }
   }else if(name==='end'){
     clearSelection();show(game.state);
@@ -324,7 +325,7 @@ function tideText(){
 }
 function sync(){
   if(game.state==='ready')saveNow();
-  heroHUD();treasureHUD();depthHUD();
+  fleetHUD();heroHUD();treasureHUD();depthHUD();
   const boss=game.boss;
   $('boss').hidden=!boss;
   if(boss){
@@ -352,6 +353,7 @@ function sync(){
   $('tideBar').style.width=100*t.left/t.duration+'%';
   if(selected===2&&!$('manage').hidden)positionMenu(2);
   const life=String(game.life),gold=String(game.gold);
+  $("gold").parentElement.classList.toggle('compact',gold.length>4);
   if($('life').textContent!==life)$('life').textContent=life;
   if($('gold').textContent!==gold)$('gold').textContent=gold;
   $('count').textContent=game.wave;
@@ -377,6 +379,7 @@ function sync(){
 function reset(map=game?.expedition?'expedition':game?.stage.id||'caldera',trial=game?.trial||0,run=null,previous=null){
   clearSelection();speed=1;$('speed').querySelector('span').textContent='1×';
   game=run?Save.restore(run,onEvent):new Battle(onEvent,map,trial);
+  game.fleet=journal.fleet;
   if(previous)game.descend(previous);
   else if(!run)game.recruit(0);
   game.embark();sailAfterPick=false;inspected=game.voyage.owned[0]??0;
@@ -502,7 +505,7 @@ function show(which){
   const title=t=>'<h1>'+t+'</h1>';
   const toggle=(key,name,val)=>'<div class="switch">'+name+btn(key,val?'开':'关',val?'blue':'red')+'</div>';
   const dialog=$('dialog');
-  const close=['pick','won','lost','chart'].includes(which)?'':btn('close','×','red close');
+  const close=['pick','won','lost','chart',...fleetViews].includes(which)?'':btn('close','×','red close');
   let html='';
   dialog.classList.toggle('library',which==='evolve'||which.startsWith('book'));
   dialog.classList.toggle('atlas',which==='maps');
@@ -511,9 +514,10 @@ function show(which){
   dialog.classList.toggle('find',which==='find');
   dialog.classList.toggle('archive',which==='collection'||which==='stories'||which.startsWith('story'));
   dialog.classList.toggle('forge',which==='smith'||which==='intel'&&(game.stage===abyss||!!game.expedition));
-  dialog.classList.toggle('chart',which==='chart');
   dialog.classList.toggle('medals',which==='medals');
-  if(which==='chart')html=chartPanel();
+  dialog.classList.toggle('chart',which==='chart'||fleetViews.includes(which));
+  if(fleetViews.includes(which))html=fleetPanel(which);
+  else if(which==='chart')html=chartPanel();
   else if(which==='medals')html=medalsPanel(btn,row);
   else if(which==='smith')html=forgePanel(btn,row);
   else if(which==='descend')html=title('带队进入第 11 波？')+
@@ -594,6 +598,8 @@ function show(which){
     '<div class="haul">'+game.voyage.owned.map(i=>'<img src="'+artURL('r'+i)+'" alt="'+relics[i].name+'">').join('')+'</div>'+
     row(btn('maps','地图与试炼'),btn('collection','遗物图鉴'),btn('reset','再战一次',won&&!game.trial?'blue':'gold'),won&&!game.trial?btn('descend','进军深渊','gold'):'');
   }
+  if(which==='maps'||which==='journal')html=btn('home','‹ 母港','navyBtn atlasHome')+html;
+  if(which==='won')html='<b>'+income(game.payout)+'</b><br>'+html;
   dialog.innerHTML=html+close;
   if(which==='forecast')artReady.then(()=>dialog.querySelectorAll('canvas').forEach((c,i)=>{
     const v=c.getContext('2d');
@@ -629,7 +635,7 @@ $('dialog').onclick=e=>{
     }
     return;
   }
-  if(routeAction(val)||treasureAction(val)||heroAction(val)||fileAction(val))return;
+  if(fleetAction(val)||routeAction(val)||treasureAction(val)||heroAction(val)||fileAction(val))return;
   if(val==='close'){dismiss();return}
   if(val.startsWith('sail-'))return selectGame(val.slice(5));
   if(val.startsWith('duel-')){
@@ -648,6 +654,8 @@ $('dialog').onclick=e=>{
   else show(['sfx','music','numbers','reduced'].includes(val)?'settings':val);
 };
 function dismiss(){
+  if(fleetViews.includes(modal)&&modal!=='home')return show('home');
+  if(modal==='home'&&game.voyage.offer?.scene>=0)return openTreasure();
   if(modal==='chart'&&game.atSea)show('maps');
   else if(finished())show(game.state);
   else if(!['pick','won','lost'].includes(modal))show('');
@@ -763,6 +771,8 @@ $('tide').onclick=surge;
 $('tide').onpointerenter=e=>{if(e.pointerType==='mouse')showTip(4)};
 $('tide').onpointerleave=hideTip;
 $('launch').onclick=launch;
+$('home').onclick=()=>show('home');
+$('flagship').onclick=fleetCast;
 $('speed').onclick=faster;
 $('pause').onclick=()=>show('pause');
 $('forecast').onclick=()=>show('forecast');
@@ -795,6 +805,8 @@ window.addEventListener('keydown',e=>{
   if(e.code==='KeyR')openTreasure();
   if(e.code==='KeyH')$('hero').click();
   if(e.code==='KeyE')heroCast();
+  if(e.code==='KeyP')show('home');
+  if(e.code==='KeyW')fleetCast();
   if(e.code==='KeyQ')surge();
   if(e.code==='KeyB')show('book');
   if('1234'.includes(e.key))chooseCard(+e.key-1);
@@ -839,5 +851,6 @@ const trialId=new Map([['whale',6],['crab',7],['captain',5],['abyss',8],['dragon
 readJournal();
 resize();
 loadSlot(trialId?'trial'+trialId:['isle','caldera','abyss','expedition'].includes(entry.get('map'))?entry.get('map'):journal.last);
+if(!trialId&&!entry.has('map')&&(!modal||modal==='chart'))show('home');
 const artReady=loadArt();
 artReady.then(()=>{render(0);requestAnimationFrame(frame)});

@@ -835,7 +835,7 @@ test('migrate a V6 fight with no relics, preserve settings and wait until future
   const old=Save.fresh();old.version=6;old.last='caldera';delete old.discovered;delete old.visited;
   old.mastery[1]=14;old.records.isle={wave:10,life:17};old.runs.caldera=Save.snapshot(g);
   const migrated=Save.decode(JSON.stringify(old)),copy=Save.restore(migrated.runs.caldera);
-  assert.equal(migrated.version,9);assert.deepEqual(migrated.mastery,old.mastery);
+  assert.equal(migrated.version,10);assert.deepEqual(migrated.mastery,old.mastery);
   assert.deepEqual(migrated.records,old.records);
   copy.embark();assert.equal(copy.voyage.offer,null);
   advance(copy,600);advance(g,600);
@@ -1063,7 +1063,7 @@ test('V7 migration preserves records, relic drafts and independent trial slots',
   old.runs.caldera=Save.snapshot(voyageGame());
   old.runs.trial7=Save.snapshot(heroFight(2,7));
   const saved=Save.decode(JSON.stringify(old));
-  assert.deepEqual(saved,{...old,version:9,deepest:0,highScore:0});
+  assert.deepEqual(saved,{...old,fleet:{...Fleet.fresh(),sand:200,crystal:4,xp:50,legacy:{sand:80,crystal:2,xp:50}},version:10,deepest:0,highScore:0});
 });
 test('invalid abyss records, ranks, gates and elite timers are rejected at import',()=>{
   const g=castingGate(),book=Save.fresh();at(g,568,11);
@@ -1227,7 +1227,7 @@ test('V8 records, abyss ranks, medals and state are isolated when upgrading',()=
   const g=castingGate();g.depth.ranks=[1,2,3];old.highScore=3251;old.deepest=14;
   old.last='abyss';old.runs.abyss=Save.snapshot(g);old.wins=[5,8];
   const b=Save.decode(JSON.stringify(old));
-  assert.deepEqual(b,{...old,version:9,medals:Array(16).fill(0),furthest:0});
+  assert.deepEqual(b,{...old,fleet:{...Fleet.fresh(),sand:448,crystal:8,xp:240,legacy:{sand:328,crystal:6,xp:240}},version:10,medals:Array(16).fill(0),furthest:0});
   b.runs.expedition=Save.snapshot(fleet());b.runs.trial12=Save.snapshot(dragonFight());
   assert.deepEqual(Save.decode(JSON.stringify(b)),b);
 });
@@ -1279,4 +1279,82 @@ test('a full ten-wave expedition reloads between every stop, gift and encounter 
   assert.equal(g.boons.size,3);assert.equal(g.voyage.owned.length,4);
   assert.equal(b.medals.filter(Boolean).length,1);
   assert.equal(b.medals[13],Save.stars(g.life));assert.equal(b.mastery[0],10);
+});
+
+const Fleet=require('./fleet');
+test('V9 rewards use wave history and honors once, preserving active slots',()=>{
+  const b=Save.fresh();
+  b.version=9;delete b.fleet;
+  b.mastery=[30,10,2,8];b.wins=[5,12];b.medals[7]=3;b.deepest=15;
+  b.records.isle={wave:10,life:20};
+  b.runs.caldera=Save.snapshot(heroFight(0));delete b.runs.caldera.fleetCD;
+  const migrated=Save.decode(JSON.stringify(b)),f=migrated.fleet;
+  assert.deepEqual(f.legacy,{sand:960,crystal:19,xp:725});
+  assert.equal(f.sand,1080);assert.equal(Fleet.level(f),4);
+  assert.equal(migrated.runs.caldera.fleetCD,0);
+  assert.equal(migrated.runs.caldera.state,'fight');
+  assert.ok(Fleet.buy(f,true,2));
+  assert.deepEqual(Save.decode(JSON.stringify(migrated)),migrated);
+});
+test('each wave pays once at settlement, with a single crystal for a wave 10 win',()=>{
+  const b=Save.fresh(),g=new Battle();g.recruit(0);
+  g.wave=2;Save.award(b,g);
+  assert.deepEqual(g.payout,{sand:18,crystal:0,xp:12});
+  g.wave=6;Save.award(b,g);assert.equal(b.fleet.crystal,3);
+  g.wave=10;g.state='won';Save.award(b,g);
+  assert.deepEqual(g.payout,{sand:63,crystal:1,xp:42});
+  assert.equal(b.fleet.crystal,4);
+});
+test('resource and captain gates are atomic, all upgrades and 24 technologies persist',()=>{
+  const b=Save.fresh(),f=b.fleet;
+  assert.ok(Fleet.buy(f,true,0));
+  assert.equal(f.sand,40);assert.equal(f.crystal,1);
+  assert.ok(!Fleet.buy(f,false,0));assert.equal(f.sand,40);
+  f.sand=20000;f.crystal=100;
+  assert.ok(!Fleet.buy(f,true,0));assert.equal(f.sand,20000);
+  f.xp=450;
+  for(const ship of [false,true]){
+    const ranks=ship?f.levels:f.tech;
+    ranks.forEach((rank,id)=>{
+      for(let i=rank;i<(ship?5:8);i++)assert.ok(Fleet.buy(f,ship,id));
+      assert.ok(!Fleet.buy(f,ship,id));
+    });
+  }
+  assert.deepEqual(f.tech,[8,8,8]);assert.deepEqual(f.levels,[5,5,5,5]);
+  assert.deepEqual(Save.decode(JSON.stringify(b)),b);
+});
+test('all four flagship skills scale, share cooldown and restore mid-wave',()=>{
+  for(let i=0;i<4;i++)for(const n of [1,5]){
+    const g=heroFight(0);g.fleet=Fleet.fresh();g.fleet.active=i;g.fleet.levels[i]=n;
+    assert.equal(g.flagship(),false);
+    const a=at(g,500,0,30),b=at(g,150,6);
+    if(i===2)assert.equal(g.flagship(),false);
+    g.life=10;g.hero.cd=12;
+    assert.ok(g.flagship());
+    if(i===0)assert.equal(a.hp,a.max-80-40*n);
+    if(i===1){assert.equal(a.frozen,2+n*.5);assert.equal(b.frozen,a.frozen/2);assert.equal(a.wet,6)}
+    if(i===2){assert.equal(g.life,11+n);assert.equal(g.hero.cd,4)}
+    if(i===3){assert.equal(a.hp,a.max);assert.equal(b.hp,b.max-b.max*(10+3*n)/100)}
+    const copy=roundtrip(g);copy.fleet=g.fleet;copy.fleet.active=(i+1)%4;
+    assert.equal(copy.fleetCD,28);assert.equal(copy.flagship(),false);
+    copy.tick(1/60);assert.ok(copy.fleetCD<28);
+  }
+});
+test('research affects tower stats, hero damage, cooldown and economy in combat',()=>{
+  const g=heroFight(0),t=g.slots[1],before=g.stats(t);
+  g.fleet=Fleet.fresh();g.fleet.tech=[8,8,8];
+  const after=g.stats(t);
+  assert.ok(after.range>before.range&&after.dmg>before.dmg&&after.delay<before.delay&&after.refund>before.refund);
+  const e=at(g,450,0,40);
+  g.damage(e,100,'hero');assert.equal(e.max-e.hp,108);
+  assert.equal(g.cooldown,24);g.flagship();assert.equal(g.fleetCD,24);
+  g.enemies=[];g.wave=3;const gold=g.gold;
+  g.spawn=g.order.length;g.life=18;g.tick(1/60);
+  assert.equal(g.gold-gold,95);assert.equal(g.life,19);assert.ok(g.fleetCD<16);
+});
+test('reject malformed fleet data before import',()=>{
+  for(const patch of [{xp:-1},{active:4},{crystal:1.2},{sand:'50'},{levels:[1,1,1,6]},{tech:[9,0,0]},{legacy:{}}]){
+    const b=Save.fresh();Object.assign(b.fleet,patch);
+    assert.throws(()=>Save.decode(JSON.stringify(b)));
+  }
 });

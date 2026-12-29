@@ -43,7 +43,7 @@ function chartPanel(){
   const sail=selectable?'<button data-act="dock" class="gold embark">前往'+port.name+' ›</button>':
     '<button data-act="'+(game.atSea?'locate':'close')+'" class="blue embark">'+(game.atSea?'返回可选航段':'返回战场')+'</button>';
   return '<div class="oceanMap'+(reduced?' calm':'')+'" style="background-image:url('+artURL('ocean')+')">'+
-    '<div class="chartTop"><button data-act="maps" class="navyBtn">‹　选择海域</button>'+
+    '<div class="chartTop"><button data-act="maps" class="navyBtn">‹　选择海域</button><button data-act="home" class="navyBtn chartHome">母港</button>'+
     '<button data-act="medals" class="navyBtn">航线勋章　'+medalCount()+' / 16</button></div>'+
     '<div class="chartTitle"><h1>风暴航线</h1><span>'+phase+'</span></div>'+
     courseLines(x)+ports.map(island).join('')+

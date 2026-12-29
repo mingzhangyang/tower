@@ -145,12 +145,12 @@ function makeHeroes(dist,bossKind){
       if(z.timer<=0)z.timer+=.75;
     }
     step(g,dt){
-      this.recharge(dt);
+      this.recharge(dt*(g.tech(2,6)?1.1:1));
       this.reload=Math.max(0,this.reload-dt);
       this.boost=Math.max(0,this.boost-dt);
       this.whirl(g,dt);
       if(this.down){
-        this.down=Math.max(0,this.down-dt);
+        this.down=Math.max(0,this.down-dt*(g.tech(2,4)?1.25:1));
         if(!this.down){this.hp=this.max;g.emit('rally',this)}
         return;
       }
@@ -166,7 +166,7 @@ function makeHeroes(dist,bossKind){
       if(!near.length){this.holding=[];return}
       if(!this.reload){
         const e=near[0];
-        this.reload=this.info.delay*(g.voyage?.wind==='frenzy'?.65:1);
+        this.reload=this.info.delay/(g.tech(2,7)?1.12:1)*(g.voyage?.wind==='frenzy'?.65:1);
         this.face=e.x>=this.x?1:-1;
         g.emit('strike',this,e);
         g.damage(e,this.power*(this.id===3&&e.hp<=e.max/2?2:1),'hero',this);

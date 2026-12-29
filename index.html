@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
-<title>潮汐防线 · 风暴航线</title>
+<title>潮汐防线 · V10 舰队母港</title>
 <link rel="icon" href="assets/i2.webp">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -12,6 +12,7 @@
  <div id="water"></div>
  <canvas id="map" width="1672" height="941" aria-label="灯塔岛战场，点击石台建造或升级，拖动防御塔换防"></canvas>
  <header>
+  <button id="home" class="navyBtn" title="舰队母港 (P)">母港</button>
   <div class="resources">
    <div class="meter" aria-label="灯塔生命"><img src="assets/i1.webp" alt=""><span id="life">20</span><small>/20</small></div>
    <div class="meter money" aria-label="金币"><img src="assets/i0.webp" alt=""><span id="gold">300</span></div>
@@ -69,6 +70,7 @@
   </button>
   <div id="deck"></div>
   <button id="treasure" title="遗物与奇遇 (R)" aria-label="遗物与奇遇"></button>
+  <button id="flagship" hidden></button>
   <button id="maps" aria-label="选择地图和首领试炼" title="选择地图和首领试炼 (M)">
    <svg viewBox="0 0 48 42" aria-hidden="true"><path fill="#ffde85" d="M2 8L16 3L31 9L46 4V34L31 39L16 33L2 38Z"/><path fill="#cb8335" d="M16 3L31 9V39L16 33Z"/><path fill="none" stroke="#8a430c" stroke-dasharray="2 5" stroke-width="4" stroke-linecap="round" d="M8 29Q12 12 22 21T37 16"/><path stroke="#a82111" stroke-width="4" stroke-linecap="round" d="M33 10L41 18M41 10L33 18"/></svg>
    <span></span><small>换地图</small>
@@ -90,6 +92,7 @@
 <script src="abyss.js"></script>
 <script src="expedition.js"></script>
 <script src="battle.js"></script>
+<script src="fleet.js"></script>
 <script src="save.js"></script>
 <script src="view.js"></script>
 <script src="motion.js"></script>
@@ -99,6 +102,7 @@
 <script src="treasure-ui.js"></script>
 <script src="abyss-view.js"></script>
 <script src="expedition-ui.js"></script>
+<script src="fleet-ui.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

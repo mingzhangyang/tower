@@ -101,7 +101,8 @@ h1{font-size:44px;margin:0 0 15px;color:#ffdf65;text-shadow:0 4px 0 #7b3a16}
 .small #actions{transform:scale(1.06)}
 .small #launch,.small #progress{right:80px}
 .small nav{transform-origin:top right;transform:scale(1.1)}
-.small .resources{transform-origin:top left;transform:scale(1.16)}
+.resources .money{width:165px;padding-right:12px}
+.money.compact{font-size:25px}
 #manage{width:418px}
 #manage button{white-space:nowrap;flex-shrink:0;min-width:163px}
 #progress{height:141px;bottom:5px;gap:6px}
@@ -466,3 +467,66 @@ h1{font-size:44px;margin:0 0 15px;color:#ffdf65;text-shadow:0 4px 0 #7b3a16}
 .duel img{width:88px}
 .duel b{font-size:24px}
 .duel span{font-size:17px}
+
+/* Fleet stations share the chart's logical viewport and rotated touch layout. */
+#home{position:absolute;left:435px;top:5px;height:68px;padding:8px 12px}
+.atlasHome{position:absolute;top:22px;left:36px}
+.chartHome{position:absolute;left:224px}
+#flagship{position:absolute;right:47px;bottom:159px;border:4px solid #ffda72;background:var(--navy);border-radius:24px;height:76px;width:273px;padding-left:66px;font-size:26px;box-shadow:var(--shadow)}
+.small #flagship{right:84px}
+#flagship img{position:absolute;left:0;bottom:2px;width:83px}
+#flagship:disabled,.fleetScene button:disabled{filter:saturate(.38) brightness(.8);cursor:default;transform:none}
+.fleetTop{position:absolute;top:32px;left:46px;right:46px;display:flex;justify-content:space-between;align-items:center}
+.fleetTop button{height:80px}
+.admiral{gap:15px;padding-left:6px}
+.admiral img{width:94px}
+.rankMeter{height:13px;background:#071b39;border-radius:10px;overflow:hidden;border:2px solid #101e38;width:180px}
+.rankMeter i{display:block;height:100%;background:linear-gradient(#b2ffff,#03cfd2)}
+.funds{gap:27px;color:#e6afff}
+.fleetScene .chartTitle{top:3%;white-space:nowrap}
+.station{position:absolute;background:none;translate:-50% -50%;width:32%;height:39%;top:43%;left:20%}
+.station img,.displayShip img{height:100%;width:100%;filter:drop-shadow(0 15px 6px #02143b99)}
+.station strong,.legacy{position:absolute;bottom:0;border-radius:30px;border:3px solid #ffda7a;box-shadow:0 4px 0 3px #0b2542;background:var(--navy);padding:6px 30px 9px;font-size:29px}
+.lab{left:80%}
+.moored{left:50%;top:52%;height:47%}
+.moored img{height:92%;margin-bottom:13%}
+.moored strong{background:linear-gradient(#b74727,#742522);color:#fff1af}
+.moored i,.moored i:before,.moored i:after{content:"";position:absolute;inset:57% 7% 8%;border-radius:50%;border:4px solid #adffffbd;box-shadow:0 0 12px #a7ffff,inset 0 0 18px #85ffff}
+.moored i:before,.moored i:after{inset:0}
+.fleetScene:not(.calm) .moored i:before,.fleetScene:not(.calm) .moored i:after{animation:ripple 3s infinite ease-out}
+.fleetScene:not(.calm) .moored i:after{animation-delay:-1.5s}
+@keyframes ripple{to{transform:scale(1.36,1.55);opacity:0}}
+@keyframes drift{to{transform:translate(8px,-10px) rotate(2deg)}}
+.fleetScene:not(.calm) :is(.moored,.displayShip) img{animation:drift 2.4s infinite ease-in-out alternate}
+.legacy{left:48px;top:137px;bottom:auto;font-size:23px;color:#ffdf83}
+.fleetBar,.fleetPane{position:absolute;left:50%;translate:-50% 0;width:1460px;display:flex;align-items:center;border:4px solid #ffda7a;border-radius:36px;box-shadow:inset 0 0 0 4px #92653e,0 0 0 5px #102340,0 10px 16px #01113299;background:linear-gradient(160deg,#284f79fa,#0b2445fa);padding:22px 40px;gap:30px;font-size:29px}
+.fleetBar{bottom:3.6%;text-align:left}
+.fleetBar div{flex:1}
+.fleetBar b{font-size:34px}
+.fleetBar small,.shipSpec small{display:block;color:#b6e6ff;font-size:25px}
+.fleetBar button{min-width:243px;height:85px;font-size:32px}
+.fleetBar .gold{min-width:330px}
+.fleetPane{top:54%;translate:-50% -50%;height:590px;justify-content:center}
+.shipList{display:grid;gap:15px;width:340px}
+.shipList button,.schools button,.techGrid>div{border:3px solid #53789e;border-radius:21px;background:#0c2747;height:110px}
+.shipList button{justify-content:start;padding-left:10px;font-size:27px}
+.shipList img{height:98px;margin-right:16px}
+.fleetPane .chosen,.techGrid .current{color:#ffe888;border-color:#ffdb71;box-shadow:inset 0 0 26px #efac4344;background:#264871}
+.displayShip{width:440px;background:radial-gradient(closest-side,#72dcffab,transparent)}
+.shipSpec{flex:1;font-size:26px}
+.shipSpec small{font-size:23px;margin:15px 0;min-height:72px}
+.shipSpec>.blue{margin-top:35px;width:100%}
+.purchase,.schools{display:flex;justify-content:center;gap:25px;align-items:center}
+.purchase{font-size:25px}
+.cost{color:#ffe9a3}
+.science{flex-direction:column;gap:27px}
+.schools button{width:365px;height:76px}
+.techGrid{display:grid;grid-template-columns:repeat(4,1fr);width:100%;gap:20px}
+.techGrid>div{height:129px;display:grid;align-content:center;font-size:22px;color:#aacbe4}
+.techGrid strong{font-size:30px}
+.techGrid .known{color:#7bfff1;border-color:#42d5d3}
+.science .purchase{min-height:80px}
+.dossier{width:1210px;font-size:25px;text-align:left}
+.dossier img{width:360px}
+.fleetScene:not(.calm) .station{transition:translate .55s ease-out;translate:calc(-50% + var(--drift,0px)) calc(-50% + var(--lift,0px))}
+.fleetScene:not(.calm) .moored{translate:calc(-50% + 2 * var(--drift,0px)) calc(-50% + 2 * var(--lift,0px))}
