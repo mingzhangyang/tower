@@ -44,17 +44,38 @@ function notify(msg,time=1900){
   $('notify').hidden=!msg;$('notify').textContent=msg;
   if(msg&&time)notification=setTimeout(()=>{$('notify').hidden=true},time);
 }
-function lightning(points){
+function lightning(points,key){
   const bolt=[points[0]];
   for(let i=1;i<points.length;i++){
     const p=points[i-1],q=points[i];
     for(let j=1;j<8;j++)bolt.push({x:p.x+(q.x-p.x)*j/8+rand()*26-13,y:p.y+(q.y-p.y)*j/8+rand()*26-13});
     bolt.push(q)
   }
-  effect('light',points[0],.23,{points:bolt});
+  const color=key==='prism'?'#ff269b':key==='hammer'?'#ffbd17':'#ac46ff';
+  effect('light',points[0],.23,{points:key==='prism'?points:bolt,color});
 }
-function onEvent(name,p,v){
-  if(name==='zap'){
+function onEvent(name,p,v,detail){
+  if(name==='reaction'){
+    const r=reactions[v],area=v==='ignite'||v==='shatter';
+    if(area)effect('ring',p,.32,{radius:v==='ignite'?120:114,color:r.color});
+    particles(p,r.color,area?8:3,130);
+    // Nearby hits still count individually, while sharing a single floating caption.
+    if(fx.some(f=>f.type==='combo'&&f.str===r.name&&dist(f,p)<240))return;
+    const lane=fx.filter(f=>f.type==='combo'&&Math.abs(f.x-p.x)<120).length;
+    if(lane<3){
+      effect('combo',{x:p.x,y:p.y-p.size-27},.8,{str:r.name,color:r.color,lane});
+      tone(area?520:1140,area?120:1790,.18,.035);
+    }
+  }else if(name==='evolve'){
+    particles(p,'#fff27e',32,205);
+    effect('ring',p,.64,{radius:137,color:'#ffcc21'});
+    effect('ring',p,.94,{radius:112,color:towers[v.type].color});
+    tone(250,1720,.47,.13);
+  }else if(name==='hail'){
+    effect('hail',p,.29);particles(p,'#99ffff',6);
+  }else if(name==='pull'){
+    effect('pull',p,.28,{to:{x:v.x,y:v.y}});
+  }else if(name==='zap'){
     particles(p,'#7affff',19,200);
     effect('ring',p,.24,{color:'#3adaff',radius:62});
     tone(4500,80,.29,.19,'noise');
@@ -65,9 +86,11 @@ function onEvent(name,p,v){
     if(v===3)tone(5500,130,.29,.11,'noise');
   }else if(name==='impact'){
     particles(p,v?'#baff14':'#ffcb2f',v?5:15);
-    if(!v)effect('ring',p,.28,{color:'#ff8c15',radius:game.boons.has(0)?137:105});
-  }else if(name==='ice')effect('ring',p,.52,{color:'#73f9ff',radius:v});
-  else if(name==='electric')lightning(p);
+    const color=detail.key==='gravity'?'#9945ff':v?'#baff14':'#ff8c15';
+    if(detail.radius)effect('ring',p,.28,{color,radius:detail.radius});
+    if(detail.key==='gravity')effect('vortex',p,.48);
+  }else if(name==='ice')effect('ring',p,.52,{color:detail==='tide'?'#0aa4ff':'#73f9ff',radius:v});
+  else if(name==='electric')lightning(p,v);
   else if(name==='kill'){
     particles(p,'#ffdd2d',10);
     effect('label',{x:p.x,y:p.y-25},.79,{str:'+'+p.pay,color:'#ffec5c'});
@@ -86,7 +109,7 @@ function onEvent(name,p,v){
     particles(p,'#ffe232',24,165);effect('ring',p,.5,{color:'#ffe75b',radius:97});tone(310,990,.24,.105);
   }else if(name==='start'){
     tone(125,63,.4,.21);
-    const warnings={1:'低潮开桥！把防御塔拖到浮台上拦截敌人',2:'拖塔换防，在两座石台间架起电索！',3:'铁甲龟出没！毒弩可以穿透重甲',6:'幽灵船长免疫冰晶减速',10:'深海霸主登岛！别让它靠近灯塔'};
+    const warnings={1:'低潮开桥！把防御塔拖到浮台上拦截敌人',2:'拖塔换防，在两座石台间架起电索！',3:'铁甲龟怕毒，试试毒弩配火炮引爆毒素',4:'点击 2 级塔，选择一种进化形态',6:'幽灵船长免疫冰晶减速',10:'深海霸主登岛！别让它靠近灯塔'};
     notify(warnings[game.wave]||'第 '+game.wave+' 波来袭',1900);
   }else if(name==='clear'){
     clearSelection();tone(455,1300,.43,.13);
@@ -121,14 +144,16 @@ function positionMenu(i){
 function manage(i){
   const t=game.slots[i],s=game.stats(t);
   const el=$('manage');
-  el.innerHTML='<b>'+s.name+' · '+t.level+' 级</b><br>'+s.desc+'<br><small>伤害 '+s.dmg+'　射程 '+s.range+'　拖动换防</small>'+
+  el.innerHTML='<div class="tower-name"><img src="'+artURL(towerIcon(t))+'" alt=""><b>'+s.name+' · '+t.level+' 级</b></div>'+
+  '<div class="tower-desc">'+s.desc+'</div><small>伤害 '+s.dmg+'　射程 '+s.range+'　间隔 '+s.delay.toFixed(2)+' 秒</small>'+
   '<div class="row"><button class="blue" id="sell">出售 '+coin+s.refund+'</button>'+
-  (t.level<3?'<button class="gold" id="upgrade">升级 '+coin+s.price+'</button>':'<b>已满级</b>')+'</div>';
+  (t.level<3?'<button class="gold" id="upgrade">'+(t.level===2?'进化':'升级')+' '+coin+s.price+'</button>':'<b>终阶 · '+s.role+'</b>')+'</div>';
   el.hidden=false;positionMenu(i);
   $('sell').onclick=()=>{game.sell(i);clearSelection();sync()};
   if($('upgrade'))$('upgrade').onclick=()=>{
+    if(t.level===2){show('evolve');return}
     if(!game.upgrade(i)){notify('还差 '+(s.price-game.gold)+' 金币');return}
-    clearSelection();sync();
+    manage(i);sync();
   };
 }
 function selectPad(i){
@@ -165,7 +190,7 @@ function showTip(i){
   }else{
     const s=game.stats(newTower(i));
     box.style.left=(836+(i-1.5)*169)+'px';
-    box.innerHTML='<b>'+s.desc+'</b><br>伤害 '+s.dmg+'　射程 '+s.range+'　间隔 '+s.delay.toFixed(2)+' 秒';
+    box.innerHTML='<b>'+s.desc+'</b><br>伤害 '+s.dmg+'　射程 '+s.range+'　间隔 '+s.delay.toFixed(2)+' 秒<br>升到 2 级后可选择进化分支';
   }
 }
 function tideText(){
@@ -204,6 +229,45 @@ function reset(){
   clearSelection();speed=1;$('speed').querySelector('span').textContent='1×';
   game=new Battle(onEvent);fx=[];shake=0;show('');sync();
 }
+function familyCards(type,upgrading){
+  const t=upgrading?game.slots[selected]:newTower(type);
+  const cost=game.stats({...t,level:2}).price;
+  const affordable=game.gold>=cost;
+  const cards=branches[type].map((spec,i)=>{
+    const preview={...t,level:3,branch:i},s=game.stats(preview);
+    const action=upgrading?'<button class="gold evolve" data-act="branch'+i+'" '+(affordable?'':'disabled')+
+      ' aria-label="进化为'+s.name+'">进化 '+coin+cost+'</button>':'';
+    return '<article class="path-card" style="--family:'+towers[type].color+'">'+
+      '<div class="portrait"><img src="'+artURL(towerIcon(preview))+'" alt=""></div>'+
+      '<b>'+s.name+'</b><em>'+s.role+'</em><span>'+s.desc+'</span>'+
+      '<div class="attributes"><small>伤害<strong>'+s.dmg+'</strong></small><small>射程<strong>'+s.range+
+      '</strong></small><small>间隔<strong>'+s.delay.toFixed(2)+'s</strong></small></div>'+action+'</article>';
+  }).join('');
+  return '<div class="paths">'+cards+'</div>';
+}
+function fieldGuide(){
+  const tabs=['元素联动',...towers.map(t=>t.name)];
+  const index=modal==='book'?0:Number(modal.slice(4));
+  const nav=tabs.map((name,i)=>'<button class="'+(index===i?'on':'')+'" data-act="book'+i+'">'+
+    (i?'<img src="'+artURL('t'+(i-1))+'" alt="">':'')+name+'</button>').join('');
+  const counts=Object.values(game.reactions);
+  const summary=index?'2 级塔可进化为下列形态之一，数值已包含本局赐福。':
+    '按左到右的顺序命中同一敌人　·　本局已触发 <b>'+counts.filter(Boolean).length+' / '+counts.length+'</b> 种';
+  let body;
+  if(index)body=familyCards(index-1,false);
+  else body='<div class="recipes">'+Object.entries(reactions).map(([key,r])=>
+    '<div class="recipe" style="--accent:'+r.color+'"><div class="formula">'+
+    r.pair.map(id=>'<img src="'+artURL(id)+'" alt="'+(id==='i2'?'潮湿':towers[+id[1]].name)+'">').join(' → ')+
+    '</div><div><b>'+r.name+'</b><small>× '+game.reactions[key]+'</small><span>'+r.desc+'</span></div></div>'
+  ).join('')+'</div>';
+  return '<h1>元素图鉴</h1><div class="families">'+nav+'</div><div class="book-note">'+summary+'</div>'+body;
+}
+function evolutionPanel(){
+  const tower=game.slots[selected],price=game.stats(tower).price;
+  const note=game.gold<price?'还差 '+(price-game.gold)+' 金币，返回战场后可继续攒钱':'每座塔只能选择一次，换防会保留进化形态';
+  return '<h1>'+towers[tower.type].name+' · 选择进化</h1><div class="book-note">'+
+    coin+' <b>'+game.gold+'</b>　'+note+'</div>'+familyCards(tower.type,true);
+}
 function show(which){
   modal=which;drag=null;hover=null;hideTip();
   $('overlay').hidden=!which;
@@ -219,7 +283,10 @@ function show(which){
   const dialog=$('dialog');
   const close=['pick','won','lost'].includes(which)?'':btn('close','×','red close');
   let html='';
-  if(which==='settings'){
+  dialog.classList.toggle('library',which==='evolve'||which.startsWith('book'));
+  if(which==='evolve')html=evolutionPanel();
+  else if(which.startsWith('book'))html=fieldGuide();
+  else if(which==='settings'){
     html=title('潮汐防线')+toggle('music','背景音乐',musicOn)+toggle('sfx','战斗音效',soundOn)+
     row(btn('guide','玩法指南'),btn('intel','波次情报'),btn('restart','重新开始','red'));
   }else if(which==='pause'){
@@ -230,8 +297,8 @@ function show(which){
   }else if(which==='guide'){
     html=title('灯塔守卫指南')+'<div class="guide"><p>守住 <b>10 波</b> 海盗，保护右侧灯塔。击败敌人赚取金币。<br>点击石台建塔，点击防御塔升级或出售。<b>拖动塔可换位</b>，不消耗金币。<br>战中换防可架设 <b>4 秒电索</b>，电击并眩晕过路敌人，冷却 12 秒。</p>'+
     towers.map((t,j)=>'<div><img src="'+artURL('t'+j)+'"><b>'+t.name+'</b>　'+t.desc+'</div>').join('')+
-    '<p><img src="assets/i2.webp"><b>怒潮击退</b>　击退全场敌人，削减生命并附加 6 秒潮湿。<br>每守住三波，选择一种永久强化。点击顶部旗帜查看敌情。</p></div>'+
-    '1–4 选塔　Q 怒潮　F 变速　空格 开战 / 暂停　Esc 取消'+row(btn('settings','设置'),btn('forecast','潮汐预报'),btn('close','知道了','gold'));
+    '<p><img src="assets/i2.webp"><b>怒潮击退</b>　击退全场敌人，削减生命并附加 6 秒潮湿。<br>2 级塔可进化，图鉴内可查看分支与联动。每三波可选一次赐福。</p></div>'+
+    '1–4 选塔　B 元素图鉴　Q 怒潮　F 变速　空格 开战 / 暂停'+row(btn('settings','设置'),btn('forecast','潮汐预报'),btn('close','知道了','gold'));
   }else if(which==='forecast'){
     const high=game.tide.high;
     const chart=(isHigh,label)=>'<article class="'+(high===isHigh?'current':'')+'"><canvas width="440" height="228"></canvas>'+label+'</article>';
@@ -257,7 +324,7 @@ function show(which){
   }else if(which==='won'||which==='lost'){
     const won=which==='won';
     html='<img src="'+artURL((won?'i3':'e5'))+'" width="145">'+title(won?'灯塔守卫成功！':'灯塔失守')+
-    '<p>'+(won?'击退了全部十波海盗':'战斗止于第 '+game.wave+' 波')+'　·　击败 '+game.kills+' 名敌人</p>'+
+    '<p>'+(won?'击退了全部十波海盗':'战斗止于第 '+game.wave+' 波')+'　·　击败 '+game.kills+' 名敌人<br>触发 '+Object.values(game.reactions).reduce((sum,n)=>sum+n,0)+' 次元素联动</p>'+
     (won?'灯塔剩余生命　<b>'+game.life+' / 20</b>':'试试在弯道集中火力，配合怒潮和雷暴塔。')+row(btn('reset','再战一次','gold'));
   }
   dialog.innerHTML=html+close;
@@ -281,6 +348,13 @@ $('dialog').onclick=e=>{
   if(val==='music')musicOn=!musicOn;
   if(val==='sfx')soundOn=!soundOn;
   click();
+  if(val.startsWith('branch')){
+    if(modal==='evolve'&&game.upgrade(selected,Number(val.slice(6)))){
+      const name=game.stats(game.slots[selected]).name;
+      show('');clearSelection();sync();notify('进化完成 · '+name,1250);
+    }
+    return;
+  }
   if(val==='reset')reset();
   else if(val.startsWith('gift')){game.choose(+val.slice(4));show('')}
   else show(val==='close'?'':val==='sfx'||val==='music'?'settings':val);
@@ -355,6 +429,7 @@ window.addEventListener('pointerup',e=>{
 window.addEventListener('pointercancel',clearSelection);
 window.addEventListener('contextmenu',e=>{e.preventDefault();clearSelection()});
 window.addEventListener('pointerdown',unlock,true);
+$('book').onclick=()=>show('book');
 $('tide').onclick=surge;
 $('tide').onpointerenter=e=>{if(e.pointerType==='mouse')showTip(4)};
 $('tide').onpointerleave=hideTip;
@@ -369,7 +444,7 @@ window.addEventListener('keydown',e=>{
   unlock();
   if(e.code==='Space')e.preventDefault();
   if(modal){
-    if(e.key==='Escape'||e.code==='Space'&&modal==='pause')dismiss();
+    if(e.key==='Escape'||e.code==='Space'&&modal==='pause'||e.code==='KeyB'&&modal.startsWith('book'))dismiss();
     return;
   }
   if(e.key==='Escape')clearSelection();
@@ -377,6 +452,7 @@ window.addEventListener('keydown',e=>{
   if(e.code==='Space')game.state==='fight'?show('pause'):launch();
   if(e.code==='KeyF')faster();
   if(e.code==='KeyQ')surge();
+  if(e.code==='KeyB')show('book');
   if('1234'.includes(e.key))chooseCard(+e.key-1);
 });
 window.addEventListener('resize',()=>{

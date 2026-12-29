@@ -1,7 +1,7 @@
 // Run with node --test test.js. The tests advance the same 60 Hz simulation as the game.
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {Battle,waves,road,causeway,fork,bridgeEnd,onBridge,tidePeriod,surgeLock}=require('./battle');
+const {Battle,branches,reactions,newTower,waves,road,causeway,fork,bridgeEnd,onBridge,tidePeriod,surgeLock}=require('./battle');
 function finishWave(game,skill=false){
   game.start();
   for(let i=0;i<60*120&&game.state==='fight';i++){
@@ -62,7 +62,9 @@ test('ten waves, three choices, final boss defeated',()=>{
     assert.equal(g.wave,i);
     for(const [j,t] of [[2,3],[6,2],[0,2],[5,3],[3,0],[7,2]])g.build(j,t);
     for(const j of [2,6,1,5,0,3,7,4]){
-      if(g.slots[j])while(g.upgrade(j)){}
+      const tower=g.slots[j];
+      if(tower?.level===1)g.upgrade(j);
+      if(tower?.level===2)g.upgrade(j,j%3);
     }
     finishWave(g,true);
     if(i%3===0){
@@ -166,4 +168,143 @@ test('towers favor the enemy closer to the lighthouse across different roads',()
   g.upgrade(1);g.upgrade(1);
   advance(g,1);
   assert.equal(g.shots[0].target,b);
+});
+
+// A small group of durable, stationary targets at the bend.
+function fixture(type,branch=null,count=1){
+  const g=new Battle();
+  g.sell(1);g.sell(4);g.gold=1000;
+  g.build(1,type);
+  if(branch!==null){g.upgrade(1);g.upgrade(1,branch)}
+  for(let i=0;i<count;i++){
+    g.spawnEnemy(0,100);
+    const s=670-i*15;
+    Object.assign(g.enemies[i],road[s],{s,speed:0});
+  }
+  const t=g.slots[1],st=g.stats(t);
+  const fire=()=>g.fire(t,g.pads[1],st,g.enemies);
+  const resolve=()=>g.shots.splice(0).forEach(s=>g.impact(s));
+  return {g,t,st,fire,resolve,enemies:g.enemies};
+}
+test('all 12 evolutions are exclusive, paid once, movable and refundable',()=>{
+  const names=new Set();
+  branches.forEach((row,type)=>row.forEach((spec,i)=>{
+    const {g,t}=fixture(type);
+    assert.equal(g.upgrade(1,i),false);
+    assert.ok(g.upgrade(1));
+    const price=g.stats(t).price;
+    assert.ok(!g.upgrade(1)&&!g.upgrade(1,-1)&&!g.upgrade(1,3));
+    g.gold=price-1;
+    assert.ok(!g.upgrade(1,i));
+    assert.equal(t.level,2);
+    g.gold++;
+    assert.ok(g.upgrade(1,i));
+    assert.equal(g.gold,0);
+    assert.equal(g.stats(t).key,spec.key);
+    names.add(g.stats(t).name);
+    g.move(1,2);
+    assert.equal(g.slots[2].branch,i);
+    assert.ok(!g.upgrade(2,i));
+    g.sell(2);
+    assert.equal(g.gold,Math.floor(t.spent*.75));
+    assert.ok(g.build(2,type));
+    assert.equal(g.slots[2].branch,null);
+  }));
+  assert.equal(names.size,12);
+});
+test('ice, lightning and poison each react with a wet, marked target',()=>{
+  const {g,enemies:[e]}=fixture(1);
+  const ice=newTower(1);
+  e.wet=3;
+  g.freezePulse(ice,g.pads[1],g.stats(ice),[e]);
+  assert.equal(e.frozen,1);
+  g.freezePulse(ice,g.pads[1],g.stats(ice),[e]);
+  assert.equal(g.reactions.freeze,1);
+  e.ember=2;e.poison=2;e.venom=9;
+  const initial=e.hp;
+  g.shock(e,100);
+  assert.equal(initial-e.hp,312);
+  assert.equal(e.exposed,3);
+  assert.equal(e.ember,0);
+  assert.equal(e.stun,.5);
+  assert.equal(g.reactions.conduct,1);
+  assert.equal(g.reactions.overload,1);
+  assert.equal(g.reactions.corrode,1);
+  assert.equal(Object.keys(reactions).length,6);
+});
+test('shatter and ignition are separate blasts, consume poison and award one kill',()=>{
+  const {g,fire,resolve,enemies:[a,b],st}=fixture(0,null,2);
+  a.frozen=1;a.venom=30;a.poison=1;
+  b.hp=5;
+  const before=a.hp;
+  fire();resolve();
+  assert.equal(before-a.hp,st.dmg*1.75+48);
+  assert.equal(g.kills,1);
+  assert.equal(a.venom,0);
+  assert.equal(a.poison,0);
+  fire();resolve();
+  assert.equal(g.reactions.shatter,1);
+  assert.equal(g.reactions.ignite,1);
+});
+test('lava only stacks by maximum, salvo fires three shots, gravity gathers along the road',()=>{
+  const lava=fixture(0,0);
+  lava.fire();lava.fire();lava.resolve();lava.g.sell(1);
+  const e=lava.enemies[0],hp=e.hp;
+  lava.g.start();advance(lava.g,1);
+  assert.ok(Math.abs(hp-e.hp-lava.st.dmg*.4/60)<1e-7);
+  advance(lava.g,119);
+  assert.equal(lava.g.pools.length,0);
+  const salvo=fixture(0,1,3);
+  salvo.fire();
+  assert.equal(salvo.g.shots.length,3);
+  assert.equal(new Set(salvo.g.shots.map(s=>s.target)).size,3);
+  const gravity=fixture(0,2,2);
+  const other=gravity.enemies[1],s=other.s;
+  gravity.fire();gravity.resolve();
+  assert.ok(other.s>s&&other.s<gravity.enemies[0].s);
+  assert.equal(other.x,road[Math.floor(other.s)].x);
+});
+test('ice branches freeze on the third pulse, wet then freeze, or hit three targets twice',()=>{
+  const glacier=fixture(1,0);
+  glacier.fire();glacier.fire();
+  assert.equal(glacier.enemies[0].frozen,0);
+  glacier.fire();
+  assert.equal(glacier.enemies[0].frozen,1.3);
+  const tide=fixture(1,1);
+  tide.fire();assert.equal(tide.enemies[0].wet,3);
+  tide.fire();assert.equal(tide.enemies[0].frozen,1);
+  const hail=fixture(1,2,4);
+  hail.fire();
+  assert.deepEqual(hail.enemies.map(e=>(e.max-e.hp)/hail.st.dmg),[2,2,2,1]);
+});
+test('poison branches execute, hit separate enemies or apply two layers in a radius',()=>{
+  const hunter=fixture(2,0),e=hunter.enemies[0];
+  e.hp=500;hunter.fire();hunter.resolve();
+  assert.equal(e.hp,500-hunter.st.dmg*2);
+  const volley=fixture(2,1,4);
+  volley.fire();volley.resolve();
+  assert.deepEqual(volley.enemies.map(e=>e.venom),[27,27,27,0]);
+  const plague=fixture(2,2,4);
+  plague.fire();plague.resolve();
+  assert.deepEqual(plague.enemies.map(e=>e.venom),[54,54,54,54]);
+});
+test('lightning branches extend chains, amplify one lock or stun',()=>{
+  const arc=fixture(3,0,7);
+  arc.fire();
+  assert.equal(arc.enemies.filter(e=>e.hp<e.max).length,6);
+  const prism=fixture(3,1,2);
+  for(let i=0;i<6;i++)prism.fire();
+  assert.equal(prism.t.charge,4);
+  assert.equal(prism.enemies[1].hp,prism.enemies[1].max);
+  prism.enemies.reverse();
+  prism.fire();assert.equal(prism.t.charge,0);
+  const hammer=fixture(3,2,2);
+  hammer.enemies[1].kind=5;hammer.fire();
+  assert.equal(hammer.enemies[0].stun,.45);
+  assert.equal(hammer.enemies[1].stun,.225);
+});
+test('storm gift improves the non-bouncing prism instead of adding jumps',()=>{
+  const {g,t,st}=fixture(3,1);
+  g.boons.add(3);
+  assert.ok(Math.abs(g.stats(t).dmg-st.dmg*1.25)<1);
 });

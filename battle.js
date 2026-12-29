@@ -48,6 +48,37 @@ const towers=[
   {name:'毒弩塔',cost:150,color:'#9eff36',range:254,dmg:18,delay:.43,desc:'连射穿甲，叠加持续毒伤'},
   {name:'雷暴塔',cost:180,color:'#e187ff',range:240,dmg:37,delay:1.05,desc:'连锁闪电，潮湿时伤害翻倍'}
 ];
+// Each row is one tower family. The stat multipliers apply to its level 3 base.
+const branches=[
+  [
+    {key:'lava',name:'熔岩巨炮',role:'持续灼烧',power:.88,desc:'熔岩持续 2 秒，每秒造成炮击伤害的 40%，重叠取最高值'},
+    {key:'salvo',name:'散弹机炮',role:'三发连射',power:.43,delay:.9,range:-15,desc:'连续发射 3 枚小范围炮弹，优先分射不同目标'},
+    {key:'gravity',name:'黑洞重炮',role:'聚怪轰击',power:1.24,delay:1.45,range:30,desc:'把同路敌人拉向爆心，首领受到的牵引较弱'}
+  ],[
+    {key:'glacier',name:'极寒堡垒',role:'群体冰封',power:1.1,desc:'每释放 3 次冰环，冰封范围内的敌人 1.3 秒'},
+    {key:'tide',name:'潮汐冰塔',role:'引潮导电',power:.82,range:25,desc:'冰环命中后附加 3 秒潮湿，可与下一次冰环联动'},
+    {key:'hail',name:'冰棱星阵',role:'冰刺追击',power:1,delay:.93,desc:'冰环后再用冰棱对最靠前的 3 个敌人各追加一次伤害'}
+  ],[
+    {key:'hunter',name:'猎王重弩',role:'远程斩杀',power:2.6,delay:2,range:80,desc:'重箭命中生命低于 35% 的敌人时，直接伤害翻倍'},
+    {key:'volley',name:'三连毒弩',role:'分裂射击',power:.81,desc:'一次射出至多 3 支毒箭，分别攻击不同的敌人'},
+    {key:'plague',name:'瘟疫坩埚',role:'范围施毒',power:1.14,delay:1.65,desc:'抛出毒瓶，对落点周围的敌人造成伤害并叠加 2 层毒'}
+  ],[
+    {key:'forked',name:'万钧雷网',role:'长链传导',power:.92,desc:'闪电额外弹射 3 次，每跳保留 95% 伤害'},
+    {key:'prism',name:'聚能雷晶',role:'单体增幅',power:1.33,delay:.9,range:25,desc:'锁定生命最高的敌人，连续命中每次增伤 25%，最多 4 层，不弹射'},
+    {key:'hammer',name:'雷神战锤',role:'连锁眩晕',power:1.05,delay:1.17,desc:'每次闪电命中时眩晕 0.45 秒，首领眩晕时间减半'}
+  ]
+];
+const reactions={
+  shatter:{name:'碎冰',pair:['t1','t0'],color:'#9afaff',desc:'炮击被冰环减速的敌人，冰片溅射。冰封时威力更高'},
+  ignite:{name:'毒爆',pair:['t2','t0'],color:'#ffd44b',desc:'炮击引爆毒素。消耗的毒越多，范围伤害越高'},
+  freeze:{name:'冰封',pair:['i2','t1'],color:'#65caff',desc:'冰环冻住潮湿敌人 1 秒，同一目标每 3 秒触发一次'},
+  conduct:{name:'导电',pair:['i2','t3'],color:'#65fff4',desc:'潮湿敌人受到双倍雷伤，换防电索也能触发'},
+  corrode:{name:'蚀甲',pair:['t2','t3'],color:'#baff65',desc:'雷击中毒敌人，使其在 3 秒内受到的伤害提高 20%'},
+  overload:{name:'过载',pair:['t0','t3'],color:'#ffadff',desc:'雷击消耗炮火印记，追加 30% 雷伤并短暂眩晕'}
+};
+function towerIcon(t){
+  return t.branch==null?'t'+t.type:'b'+t.type+t.branch;
+}
 const beasts=[
   {name:'独眼蟹',hp:92,speed:103,size:68,loss:1,pay:7,desc:'成群结队登岸'},
   {name:'疾行龙',hp:72,speed:182,size:59,loss:1,pay:7,desc:'疾跑，怕减速'},
@@ -72,14 +103,14 @@ const gifts=[
   {name:'烈焰火药',icon:'t0',desc:'火炮伤害 +40%，溅射半径 +30%'},
   {name:'极寒之心',icon:'t1',desc:'冰环半径 +25%，减速提升至 60%'},
   {name:'剧毒尖牙',icon:'t2',desc:'毒弩每层毒伤翻倍'},
-  {name:'风暴回响',icon:'t3',desc:'雷暴额外弹射 2 次，跳跃距离 +40%'},
+  {name:'风暴回响',icon:'t3',desc:'雷暴多跳 2 次，跳距 +40%。聚能雷晶改为增伤 25%'},
   {name:'海神眷顾',icon:'i2',desc:'怒潮冷却缩短至 14 秒，击退加倍'},
   {name:'沉船宝藏',icon:'i0',desc:'立即获得 380 金币'},
   {name:'灯塔祝福',icon:'i1',desc:'修复 6 点生命，全塔伤害 +12%'},
   {name:'乘风破浪',icon:'i3',desc:'全塔射程 +15%，攻速 +15%'}
 ];
 function newTower(type){
-  return {type,level:1,cd:0,recoil:0,dir:1,spent:towers[type].cost};
+  return {type,level:1,branch:null,attacks:0,cd:0,recoil:0,dir:1,spent:towers[type].cost};
 }
 class Battle{
   constructor(event=()=>{}){
@@ -89,7 +120,8 @@ class Battle{
     this.pads=pads.map(p=>({...p}));
     this.prepareTide();
     this.slots=this.pads.map((p,i)=>i===1?newTower(0):i===4?newTower(1):null);
-    this.enemies=[];this.shots=[];this.uid=0;
+    this.enemies=[];this.shots=[];this.pools=[];
+    this.reactions=Object.fromEntries(Object.keys(reactions).map(key=>[key,0]));this.uid=0;
   }
   prepareTide(){
     const [high,duration]=openingTides[this.wave-1];
@@ -116,10 +148,12 @@ class Battle{
   }
   stats(t){
     const base=towers[t.type],lv=t.level-1,boost=this.boons.has(7);
-    return {...base,
-      range:Math.round((base.range+lv*19)*(t.type===1&&this.boons.has(1)?1.25:1)*(boost?1.15:1)),
-      delay:base.delay/(boost?1.15:1)/(1+lv*.1),
-      dmg:Math.round(base.dmg*[1,1.75,2.94][lv]*(this.boons.has(6)?1.12:1)*(t.type===0&&this.boons.has(0)?1.4:1)),
+    const spec=branches[t.type][t.branch]||{};
+    const prismBonus=spec.key==='prism'&&this.boons.has(3)?1.25:1;
+    return {...base,...spec,
+      range:Math.round((base.range+lv*19+(spec.range||0))*(t.type===1&&this.boons.has(1)?1.25:1)*(boost?1.15:1)),
+      delay:base.delay*(spec.delay||1)/(boost?1.15:1)/(1+lv*.1),
+      dmg:Math.round(base.dmg*[1,1.75,2.94][lv]*(spec.power||1)*prismBonus*(this.boons.has(6)?1.12:1)*(t.type===0&&this.boons.has(0)?1.4:1)),
       price:Math.round(base.cost*(lv+1)*.9),refund:Math.floor(t.spent*.75)
     };
   }
@@ -128,10 +162,17 @@ class Battle{
     this.slots[i]=newTower(type);
     this.gold-=towers[type].cost;this.emit('build',this.pads[i]);return true;
   }
-  upgrade(i){
-    let t=this.slots[i],price=this.stats(t).price;
-    if(t.level>=3||price>this.gold)return false;
-    this.gold-=price;t.level++;t.spent+=price;this.emit('build',this.pads[i]);return true;
+  upgrade(i,branch=null){
+    const t=this.slots[i];
+    if(!t||t.level>=3||!['ready','fight'].includes(this.state))return false;
+    if(t.level===1&&branch!==null)return false;
+    if(t.level===2&&(!Number.isInteger(branch)||!branches[t.type][branch]))return false;
+    const price=this.stats(t).price;
+    if(price>this.gold)return false;
+    this.gold-=price;t.level++;t.spent+=price;
+    t.branch=branch;t.attacks=0;
+    this.emit(t.level===3?'evolve':'build',this.pads[i],t);
+    return true;
   }
   sell(i){
     this.gold+=this.stats(this.slots[i]).refund;this.slots[i]=null;this.emit('sell',this.pads[i]);
@@ -157,8 +198,8 @@ class Battle{
       const point={x:w.a.x+dx*along,y:w.a.y+dy*along*squash};
       if(dist(point,e)>e.size*.32)continue;
       w.caught.add(e.id);
-      e.stun=e.kind===5?.35:.85;
-      this.damage(e,(60+this.wave*18)*(e.wet?2:1));
+      e.stun=Math.max(e.stun,e.kind===5?.35:.85);
+      this.shock(e,60+this.wave*18);
       this.emit('zap',e);
     }
   }
@@ -178,7 +219,7 @@ class Battle{
   spawnEnemy(kind,mult){
     const base=beasts[kind], hp=Math.round(base.hp*mult);
     this.enemies.push({...base,kind,hp,max:hp,id:this.uid++,s:0,
-      route:road,stun:0,slow:0,wet:0,poison:0,venom:0,flash:0,push:0,...road[0]});
+      route:road,frozen:0,exposed:0,ember:0,shatterCD:0,freezeCD:0,stun:0,slow:0,wet:0,poison:0,venom:0,flash:0,push:0,...road[0]});
   }
   get cooldown(){return this.boons.has(4)?14:26}
   surge(){
@@ -194,52 +235,145 @@ class Battle{
   }
   damage(e,n){
     if(e.hp<=0)return;
-    e.hp-=n;e.flash=.105;
+    e.hp-=n*(e.exposed?1.2:1);e.flash=.105;
     if(e.hp<=0){
       this.gold+=e.pay;this.kills++;this.emit('kill',e);
     }
   }
-  fire(t,p,target){
-    const {type,level}=t,st=this.stats(t),dmg=st.dmg;
-    t.cd=st.delay;t.recoil=.16;t.dir=target.x>p.x?1:-1;
+  react(e,key){
+    this.reactions[key]++;
+    this.emit('reaction',e,key);
+  }
+  immobilize(e,status,seconds){
+    e[status]=Math.max(e[status],seconds*(e.kind===5 ? .5 : 1));
+  }
+  shock(e,dmg){
+    if(e.wet){
+      dmg*=2;this.react(e,'conduct');
+    }
+    if(e.poison){
+      if(!e.exposed)this.react(e,'corrode');
+      e.exposed=3;
+    }
+    if(e.ember){
+      e.ember=0;this.immobilize(e,'stun',.5);
+      dmg*=1.3;this.react(e,'overload');
+    }
+    this.damage(e,dmg);
+  }
+  freezePulse(t,p,st,targets){
+    const deep=st.key==='glacier'&&t.attacks%3===0;
+    for(const e of targets){
+      if(e.kind!==4)e.slow=1.64;
+      if(e.wet&&!e.freezeCD){
+        this.immobilize(e,'frozen',1);
+        e.freezeCD=3;this.react(e,'freeze');
+      }
+      if(deep)this.immobilize(e,'frozen',1.3);
+      if(st.key==='tide')e.wet=Math.max(e.wet,3);
+      this.damage(e,st.dmg);
+    }
+    if(st.key==='hail'){
+      for(const e of targets.filter(e=>e.hp>0).slice(0,3)){
+        this.damage(e,st.dmg);
+        this.emit('hail',e);
+      }
+    }
+    this.emit('ice',p,st.range,st.key);
+  }
+  chain(t,from,st,target){
+    const boost=this.boons.has(3),long=st.key==='forked',focus=st.key==='prism';
+    const count=focus?1:3+(boost?2:0)+(long?3:0);
+    const points=[from],seen=new Set();
+    if(focus){
+      t.charge=t.lock===target.id?Math.min(4,t.charge+1):0;
+      t.lock=target.id;
+    }
+    let v=target;
+    for(let k=0;k<count&&v;k++){
+      seen.add(v);points.push({x:v.x,y:v.y-v.size*.36});
+      if(st.key==='hammer')this.immobilize(v,'stun',.45);
+      const factor=focus?1+t.charge*.25:Math.pow(long ? .95 : .86,k);
+      this.shock(v,st.dmg*factor);
+      let near=boost?231:165,next=null;
+      for(const e of this.enemies){
+        if(e.hp<=0||seen.has(e))continue;
+        const r=dist(e,v);
+        if(r<near){near=r;next=e}
+      }
+      v=next;
+    }
+    this.emit('electric',points,st.key);
+  }
+  fire(t,p,st,targets){
+    const {type,level}=t,target=targets[0];
+    t.cd=st.delay;t.recoil=.16;t.dir=target.x>p.x?1:-1;t.attacks++;
     const from={x:p.x+([32,0,35,0][type])*t.dir,y:p.y-[61,69,45,77][type]};
     this.emit('fire',from,type);
-    if(type===1){
-      const radius=st.range;
-      for(let e of this.enemies)if(dist(p,e)<=radius&&e.kind!==4)e.slow=1.64;
-      for(let e of this.enemies)if(dist(p,e)<=radius)this.damage(e,dmg);
-      this.emit('ice',p,radius);
-    }else if(type===3){
-      let points=[from],seen=new Set(),v=target;
-      const boost=this.boons.has(3);
-      for(let k=0;k<3+(boost?2:0)&&v;k++){
-        seen.add(v);points.push({x:v.x,y:v.y-v.size*.36});
-        this.damage(v,dmg*(v.wet?2:1)*Math.pow(.86,k));
-        let near=boost?231:165,next=null;
-        for(let e of this.enemies){
-          if(e.hp<=0||seen.has(e))continue;
-          const r=dist(e,v);
-          if(r<near){near=r;next=e}
-        }
-        v=next;
-      }
-      this.emit('electric',points);
-    }else{
-      const duration=Math.max(.1,dist(p,target)/(type?1300:810));
-      this.shots.push({from,type,dmg,target,level,duration,time:0});
+    if(type===1)return this.freezePulse(t,p,st,targets);
+    if(type===3)return this.chain(t,from,st,target);
+    const salvo=st.key==='salvo',multi=st.key==='volley';
+    const count=salvo?3:multi?Math.min(3,targets.length):1;
+    for(let j=0;j<count;j++){
+      const aim=targets[j%targets.length];
+      const duration=Math.max(.1,dist(p,aim)/(type?1300:810));
+      this.shots.push({from:{x:from.x,y:from.y+(j-1)*(count>1?8:0)},type,dmg:st.dmg,
+        key:st.key,target:aim,level,duration,time:salvo?-j*.09:0});
     }
   }
-  impact(s){
-    const {type,dmg,target,level}=s;
-    if(type===0){
-      let radius=this.boons.has(0)?137:105;
-      for(let e of this.enemies)if(dist(target,e)<radius)
-        this.damage(e,dmg*(e===target?1:.75)*(e.kind===2?.5:1));
-    }else if(target.hp>0){
-      target.venom=Math.min(target.venom+level*9,level*45);
-      target.poison=2.4;this.damage(target,dmg);
+  pull(center){
+    // Pull along the actual route so enemies never cut across a cliff or fork.
+    for(const e of this.enemies){
+      if(e.hp<=0||e.route!==center.route||e===center)continue;
+      const gap=center.s-e.s;
+      if(Math.abs(gap)>160)continue;
+      const origin={x:e.x,y:e.y};
+      e.s+=gap*(e.kind===5 ? .12 : .62);
+      if(e.s<fork)e.route=road;
+      Object.assign(e,e.route[Math.floor(e.s)]);
+      this.emit('pull',origin,e);
     }
-    this.emit('impact',target,type);
+  }
+  cannon(s){
+    const {dmg,target,key}=s;
+    if(key==='gravity')this.pull(target);
+    const radius=(key==='salvo'?62:105)*(this.boons.has(0)?1.3:1);
+    if(key==='lava'){
+      this.pools.push({x:target.x,y:target.y,radius,dps:dmg*.4,left:2});
+    }
+    const blasts=[];
+    for(const e of this.enemies){
+      if(e.hp<=0||dist(target,e)>=radius)continue;
+      e.ember=2;
+      if((e.slow||e.frozen)&&!e.shatterCD){
+        blasts.push({center:e,dmg:dmg*(e.frozen ? .75 : .4),radius:114});
+        e.shatterCD=1.2;
+        this.react(e,'shatter');
+      }
+      if(e.poison){
+        const venom=e.venom*(this.boons.has(2)?2:1);
+        blasts.push({center:e,dmg:venom*1.6,radius:120});
+        e.venom=e.poison=0;this.react(e,'ignite');
+      }
+      this.damage(e,dmg*(e===target?1:.75)*(e.kind===2?.5:1));
+    }
+    // Resolve secondary blasts once, after all primary hits. No recursive chains.
+    for(const b of blasts)for(const e of this.enemies){
+      if(e.hp>0&&dist(b.center,e)<b.radius)this.damage(e,b.dmg);
+    }
+    this.emit('impact',target,0,{radius,key});
+  }
+  impact(s){
+    const {type,dmg,target,level,key}=s;
+    if(type===0)return this.cannon(s);
+    const splash=key==='plague';
+    for(const e of this.enemies){
+      if(e.hp<=0||(splash?dist(target,e)>108:e!==target))continue;
+      e.venom=Math.min(e.venom+level*9*(splash?2:1),Math.max(e.venom,level*45));
+      e.poison=2.4;
+      this.damage(e,dmg*(key==='hunter'&&e.hp<e.max*.35?2:1));
+    }
+    this.emit('impact',target,2,{radius:splash?108:0,key});
   }
   remaining(e){
     // On the dock, estimate using the route that is currently open.
@@ -257,7 +391,10 @@ class Battle{
       this.timer+=delay;
     }
     for(let e of this.enemies){
-      for(let key of ['stun','slow','wet','flash','poison'])e[key]=Math.max(0,e[key]-dt);
+      for(let key of ['stun','slow','frozen','exposed','ember','freezeCD','shatterCD','wet','flash','poison'])e[key]=Math.max(0,e[key]-dt);
+      let burn=0;
+      for(const pool of this.pools)if(dist(e,pool)<pool.radius)burn=Math.max(burn,pool.dps);
+      if(burn)this.damage(e,burn*dt);
       if(e.poison){this.damage(e,e.venom*dt*(this.boons.has(2)?2:1))}
       else e.venom=0;
       if(e.hp<=0)continue;
@@ -267,8 +404,8 @@ class Battle{
       if(e.push>0){
         e.s=Math.max(0,e.s-e.back*Math.min(dt,e.push)/.7);e.push-=dt;
       }else{
-        const slow=e.slow?(this.boons.has(1)?.6:.42)*(e.kind===5?.5:1):0;
-        if(!e.stun)e.s+=e.speed*dt*(1-slow)*(wading ? .65 : 1);
+        const slow=e.slow?(this.boons.has(1)?.6:.42)*(e.kind===5 ? .5 : 1):0;
+        if(!e.stun&&!e.frozen)e.s+=e.speed*dt*(1-slow)*(wading ? .65 : 1);
       }
       if(before<fork&&e.s>=fork)e.route=this.tide.high?road:causeway;
       if(e.s<fork)e.route=road;
@@ -277,6 +414,7 @@ class Battle{
         if(!this.life){this.state='lost';this.emit('end');return}
       }else Object.assign(e,e.route[Math.floor(e.s)]);
     }
+    this.pools=this.pools.filter(p=>(p.left-=dt)>1e-8);
     this.intercept(dt);
     this.shots=this.shots.filter(s=>{
       s.time+=dt;
@@ -287,14 +425,14 @@ class Battle{
       if(!t)return;
       t.recoil=Math.max(0,t.recoil-dt);t.cd-=dt;
       if(t.cd>0)return;
-      let target=null,range=this.stats(t).range;
-      for(let e of this.enemies)
-        if(e.hp>0&&(!target||this.remaining(e)<this.remaining(target))&&dist(e,this.pads[i])<range)target=e;
-      if(target)this.fire(t,this.pads[i],target);
+      const st=this.stats(t),p=this.pads[i];
+      const targets=this.enemies.filter(e=>e.hp>0&&dist(e,p)<st.range);
+      targets.sort((a,b)=>st.key==='prism'?b.hp-a.hp:this.remaining(a)-this.remaining(b));
+      if(targets.length)this.fire(t,p,st,targets);
     });
     this.enemies=this.enemies.filter(e=>e.hp>0);
     if(!this.enemies.length&&this.spawn===order.length){
-      this.shots=[];this.wire=null;this.wireCD=0;this.slots.forEach(t=>{if(t)t.cd=t.recoil=0});
+      this.shots=[];this.pools=[];this.wire=null;this.wireCD=0;this.slots.forEach(t=>{if(t)t.cd=t.recoil=0});
       if(this.wave===waves.length){this.state='won';this.emit('end');return}
       const reward=55+this.wave*5;
       this.gold+=reward;this.skill=Math.max(0,this.skill-8);
@@ -310,4 +448,4 @@ class Battle{
   }
 }
 
-if(typeof module!=='undefined')module.exports={Battle,pads,road,waves,causeway,fork,bridgeEnd,onBridge,tidePeriod,surgeLock};
+if(typeof module!=='undefined')module.exports={Battle,branches,reactions,newTower,pads,road,waves,causeway,fork,bridgeEnd,onBridge,tidePeriod,surgeLock};
