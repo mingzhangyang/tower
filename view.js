@@ -4,7 +4,7 @@ const sprites={};
 const artURL=id=>window.inlineArt?.[id] || 'assets/'+id+'.webp';
 function loadArt(){
   const variants=branches.flatMap((row,type)=>row.map((_,branch)=>towerIcon({type,branch})));
-  return Promise.all([...relics.map(r=>'r'+r.id),...roster.flatMap((_,i)=>['h'+i,'k'+i]),...variants,'bases',...Array.from({length:7},(_,i)=>'mount'+i),'isle','caldera','abyss','storm','inlet',...Array.from({length:beasts.length},(_,i)=>'e'+i),'t0','t1','t2','t3','i0','i1','i2','i3'].map(id=>{
+  return Promise.all([...bonds.map(d=>"bond"+d.id),...relics.map(r=>'r'+r.id),...roster.flatMap((_,i)=>['h'+i,'k'+i]),...variants,'bases',...Array.from({length:7},(_,i)=>'mount'+i),'isle','caldera','abyss','storm','inlet',...Array.from({length:beasts.length},(_,i)=>'e'+i),'t0','t1','t2','t3','i0','i1','i2','i3'].map(id=>{
     const img=sprites[id]=new Image();
     img.src=artURL(id);return img.decode();
   }));
@@ -423,7 +423,7 @@ function cable(a,b,preview){
 function render(dt){
   now+=dt;
   ctx.save();
-  camera();
+  duetFocus();camera();
   shake=Math.max(0,shake-dt*35);
   scenery();
   if(game.stage.id==='isle')drawInlet();else if(game.stage===abyss)drawAbyss();else drawCaldera();
@@ -451,7 +451,8 @@ function render(dt){
     }
     ctx.restore();
   }
-  drawOrders(game.hero);
+  game.team.forEach(drawOrders);
+  drawDuet(false);
   game.pads.forEach((p,i)=>padArt(i));
   if(game.wire)cable(game.wire.a,game.wire.b,false);
   if(drag?.active&&drag.slot!=null)cable(game.pads[drag.slot],hover===null?drag.pos:game.pads[hover],true);
@@ -459,12 +460,12 @@ function render(dt){
   game.slots.forEach((t,i)=>{
     if(t)objects.push({y:game.pads[i].y,draw:()=>turret(game.pads[i],t,drag?.active&&drag.slot===i)});
   });
-  objects.push({y:game.hero.y+19,draw:()=>drawHero(game.hero)});
+  for(const h of game.team)objects.push({y:h.y+19,draw:()=>drawHero(h)});
   objects.sort((a,b)=>a.y-b.y).forEach(o=>o.draw());
   if(drag?.active&&!drag.hero){
     turret(hover===null?drag.pos:game.pads[hover],drag.slot!=null?game.slots[drag.slot]:newTower(buy),true)
   }else if(buy!==null&&hover!==null&&!game.slots[hover])turret(game.pads[hover],newTower(buy),true);
-  if(game.stage.id!=='isle')drawThreats();
+  drawDuet(true);
   game.shots.forEach(shot);
   const rate=game.state==='fight'?Math.sqrt(speed):1;
   fx=fx.filter(f=>(f.time+=dt*rate)<f.ttl);
@@ -475,6 +476,7 @@ function render(dt){
     else effectArt(f);
   }
   labels.forEach(effectArt);
+  if(game.stage.id!=='isle')drawThreats();
   if(game.stage===abyss){drawGate();drawStorm()}
   ctx.restore();
 }

@@ -530,3 +530,58 @@ h1{font-size:44px;margin:0 0 15px;color:#ffdf65;text-shadow:0 4px 0 #7b3a16}
 .dossier img{width:360px}
 .fleetScene:not(.calm) .station{transition:translate .55s ease-out;translate:calc(-50% + var(--drift,0px)) calc(-50% + var(--lift,0px))}
 .fleetScene:not(.calm) .moored{translate:calc(-50% + 2 * var(--drift,0px)) calc(-50% + 2 * var(--lift,0px))}
+
+/* Twin command deck */
+#actions.twins #tide{left:20px;scale:.78}
+#actions.twins #hero{left:132px;scale:.77;transform-origin:center bottom}
+#actions.twins #ability{left:360px;scale:.78}
+#actions.twins #partner{position:absolute;bottom:2px;left:263px;width:106px;height:124px;border-radius:54px;background:var(--navy);border:4px solid #adcadd;box-shadow:0 0 0 4px #132743;flex-direction:column}
+#partner img{width:100px;position:absolute;top:-6px}
+#partner em{position:absolute;bottom:26px;background:#49f9a0;height:7px;border-radius:6px;left:12%}
+#partner strong{position:absolute;bottom:-3px;white-space:nowrap;font-size:20px}
+.small #actions.twins{transform:none}
+#duet{position:absolute;left:52px;bottom:158px;width:395px;height:75px;background:var(--navy);border-radius:40px;border:4px solid #ffdd89;box-shadow:0 0 0 4px #0f2744,var(--shadow);font-size:24px}
+#duet img{position:absolute;left:-11px;width:91px;border-radius:50%}
+#duet span{margin:0 0 17px 43px}
+#duet i,#duet:before{position:absolute;bottom:9px;left:24%;height:10px;border-radius:7px;background:var(--light);box-shadow:0 0 10px var(--light);transition:width .24s}
+#duet:before{content:"";background:#05162e;width:65%;box-shadow:none}
+#duet kbd{left:auto;right:0}
+#duet.charged{border-color:white;box-shadow:0 0 26px var(--light)}
+#duet.charged:not(.calm) img{animation:twinkle 1.2s infinite alternate}
+@keyframes twinkle{to{filter:brightness(1.65) drop-shadow(0 0 12px var(--light))}}
+.fleetBar .navyBtn{min-width:205px}
+.inn{display:flex;flex-direction:column;justify-content:center;gap:22px;padding:0 65px}
+.innTop,.innBody,.seats,.innBottom{display:flex;align-items:center;justify-content:space-between}
+.innTop{height:76px;font-size:25px}
+#dialog .inn h1{margin:0;font-size:45px;color:#ffeba3}
+.innBody{gap:32px;height:min(73%,735px);align-items:stretch}
+.pairList,.showcase{border:4px solid #ffdf87;border-radius:32px;background:linear-gradient(150deg,#12395aef,#0b1b3cf7);box-shadow:0 0 0 5px #0d223d,0 16px 28px #00132a88,inset 0 0 0 4px #905031;padding:18px;display:flex;flex-direction:column;justify-content:space-evenly}
+.pairList{width:442px;gap:5px}
+.pairList button,.innBottom button:not(.gold){flex:1;background:linear-gradient(110deg,#28496a,#162b4b);border:3px solid #456889;border-radius:18px;font-size:29px;gap:18px;justify-content:start;padding:0 16px;text-align:left}
+.pairList img{width:74px;border-radius:50%}
+.inn small{display:block;color:#b8e8ff;font-size:21px}
+.inn button.chosen{border-color:#ffdc7a;background:linear-gradient(130deg,#186181,#0b666e);color:#ffe795}
+.showcase{flex:1;padding:17px 36px;gap:10px}
+.seats{flex:1;min-height:0;background:radial-gradient(ellipse at center,#24819860,transparent 70%)}
+.seat{width:310px;height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:26px;background:radial-gradient(ellipse at center,color-mix(in srgb,var(--a) 34%,transparent),transparent 68%)}
+.seat img{height:54%;filter:drop-shadow(0 12px 5px #00102699)}
+.seat strong{color:var(--a);font-size:22px}
+.seat.empty{color:#abcde7}
+.inn:not(.calm) .seat img{animation:bob 3s infinite ease-in-out}
+.inn .seat:last-child img{animation-delay:-1.4s}
+.demo{width:336px}
+.demo canvas{position:static;width:100%;height:auto;display:block}
+.demo button{margin:auto;font-size:23px}
+.demo img{width:160px}
+.duetInfo{text-align:left;padding:12px 24px;border-block:2px solid #51859d;background:#061c37aa;font-size:24px}
+.duetInfo strong{color:#77ffe5}
+.duetInfo b{font-size:29px}
+.innBottom{gap:14px;padding:5px 0 12px}
+.innBottom button:not(.gold){max-width:85px;padding:0;justify-content:center}
+.innBottom img{width:70px}
+.innBottom .gold{margin-left:auto;min-width:245px}
+#duet{left:34px;width:319px;font-size:22px}
+#duet span{margin-left:52px}
+#duet i,#duet:before{left:27%}
+#duet.calm i{transition:none}
+#actions.twins #hero img,#actions.twins #partner img{animation:none}

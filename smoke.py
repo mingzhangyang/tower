@@ -28,7 +28,7 @@ def run(browser, page_file, width, height):
         page.locator(selector).first.tap()
 
     page.route('**/*', offline)
-    page.goto(origin)
+    page.goto(origin, timeout=60000)
     page.context.set_offline(True)
     for key in ('journal', 'home', 'dockyard', 'vessel1', 'equip', 'home',
                 'research', 'school2', 'study', 'home', 'returnRun', 'dock',

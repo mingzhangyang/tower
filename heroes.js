@@ -40,8 +40,10 @@ function makeHeroes(dist,bossKind){
     get info(){return roster[this.id]}
     get level(){return levels.filter(n=>this.xp>=n).length}
     get next(){return levels[this.level]}
-    get max(){return this.info.hp+32*(this.level-1)}
-    get power(){return this.info.power*(1+.32*(this.level-1))}
+    get factor(){return this.second?.62:1}
+    get cooldown(){return this.info.cd*(this.second?1.25:1)}
+    get max(){return Math.round((this.info.hp+32*(this.level-1))*(this.second?.75:1))}
+    get power(){return this.info.power*this.factor*(1+.32*(this.level-1))}
     get range(){return this.info.range}
     get canSpec(){return this.level>=2&&this.path===null}
     specialize(i){
@@ -71,7 +73,7 @@ function makeHeroes(dist,bossKind){
       this.jump=null;this.holding=[];
       if(g.state==='ready')Object.assign(this,to);
       else this.jump={from,to,time:0,duration:.25+dist(from,to)/1250};
-      g.modified=true;g.emit('rally',to);
+      g.modified=true;g.emit('rally',to,this);
       return true;
     }
     cast(g){
@@ -81,12 +83,12 @@ function makeHeroes(dist,bossKind){
       foes.sort((a,b)=>g.remaining(a)-g.remaining(b));
       const target=foes[0];
       if(this.id===2&&!this.coverage(g))return false;
-      this.cd=this.info.cd;
+      this.cd=this.cooldown;
       this.face=target.x>=this.x?1:-1;
       switch(this.id){
         case 0:{
           const radius=this.path===0?219:170;
-          g.emit('anchor',target,radius);
+          g.emit('anchor',target,radius,this);
           if(this.path===1)this.hp=Math.min(this.max,this.hp+this.max/2);
           for(const e of foes)if(dist(e,target)<radius){
             g.immobilize(e,'stun',2);
@@ -99,7 +101,7 @@ function makeHeroes(dist,bossKind){
         }
         case 1:
           this.zone={x:target.x,y:target.y,left:6,timer:0};
-          g.emit('vortex',this.zone);
+          g.emit('vortex',this.zone,this);
           break;
         case 2:
           this.boost=7;g.emit('forge',this);
@@ -115,7 +117,7 @@ function makeHeroes(dist,bossKind){
             if(this.path===1&&e.hp<=0)this.recharge(8);
           }
       }
-      g.voyage?.cast(g);
+      g.voyage?.cast(g,this);g.duo?.gain(12);
       return true;
     }
     covers(p,center=this){return dist(center,p)<330}
@@ -124,7 +126,7 @@ function makeHeroes(dist,bossKind){
     split(g,p,st,targets){
       if(!this.buff(p))return;
       for(const target of targets.slice(1,this.path===0?3:2)){
-        g.shots.push({type:4,from:{x:p.x,y:p.y-65},target,time:0,duration:.23,dmg:st.dmg*.5});
+        g.shots.push({type:4,from:{x:p.x,y:p.y-65},target,time:0,duration:.23,dmg:st.dmg*.5*this.factor});
       }
     }
     current(e){return this.zone&&dist(this.zone,e)<172}
@@ -144,7 +146,7 @@ function makeHeroes(dist,bossKind){
       }
       if(z.timer<=0)z.timer+=.75;
     }
-    step(g,dt){
+    step(g,dt,claimed=[]){
       this.recharge(dt*(g.tech(2,6)?1.1:1));
       this.reload=Math.max(0,this.reload-dt);
       this.boost=Math.max(0,this.boost-dt);
@@ -165,7 +167,8 @@ function makeHeroes(dist,bossKind){
         .sort((a,b)=>g.remaining(a)-g.remaining(b));
       if(!near.length){this.holding=[];return}
       if(!this.reload){
-        const e=near[0];
+        const e=near.find(t=>!claimed.includes(t))||near[0];
+        g.duo?.gain(4);
         this.reload=this.info.delay/(g.tech(2,7)?1.12:1)*(g.voyage?.wind==='frenzy'?.65:1);
         this.face=e.x>=this.x?1:-1;
         g.emit('strike',this,e);
@@ -174,12 +177,16 @@ function makeHeroes(dist,bossKind){
       }
       // Keep an engagement until it ends. Re-sorting the line on progress
       // alone would rotate all colliding units through the same guard slot.
-      const blocked=near.filter(e=>e.hp>0&&dist(e,this)<55&&e.push<=0&&!e.dash)
+      const blocked=near.filter(e=>e.hp>0&&dist(e,this)<55&&e.push<=0&&!e.dash&&!claimed.includes(e))
         .sort((a,b)=>Number(this.holding.includes(b.id))-Number(this.holding.includes(a.id)))
         .slice(0,this.id===0?2:1);
+      if(blocked.length)g.duo?.gain(3*dt);
       this.holding=blocked.map(e=>e.id);
       for(const e of blocked)if(!e.stun&&!e.frozen&&!e.cast){
-        this.hp-=dt*(15+g.wave*2)*(this.id===0?.65:1)*(bossKind(e.kind)?2.5:1);
+        let harm=dt*(g.duo?.id===1?.8:1)*(15+g.wave*2)*(this.id===0?.65:1)*(bossKind(e.kind)?2.5:1);
+        const absorb=Math.min(this.barrier||0,harm);
+        if(absorb)this.barrier-=absorb;
+        this.hp-=harm-absorb;
       }
       if(this.hp<=0){
         this.holding=[];this.hp=this.boost=0;this.down=8;g.emit('fallen',this);

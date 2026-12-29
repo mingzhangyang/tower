@@ -7,6 +7,7 @@ const spawnCode=kind=>kind.toString(13).toUpperCase();
 const waveBoss=order=>beasts.findIndex((_,i)=>bossKind(i)&&order.includes(spawnCode(i)));
 const {Expedition,ports,dragon,dragonTrial,stormStep,ground}=
   (typeof module==='undefined'?makeExpedition:require('./expedition'))();
+const {Resonance,bonds,match}=(typeof module==='undefined'?makeResonance:require('./resonance'))(dist,bossKind);
 const {Hero,roster,landing}=(typeof module==='undefined'?makeHeroes:require('./heroes'))(dist,bossKind);
 const {Voyage,relics,schools,encounters,winds}=(typeof module==='undefined'?makeVoyage:require('./voyage'))(dist);
 const pads=[[276,214],[508,305],[465,622],[621,656],[940,367],[1047,654],[1136,478],[1309,202]].map(([x,y])=>({x,y}));
@@ -206,7 +207,26 @@ class Battle{
     if(this.state==='ready'&&!this.clock)this.voyage.arrive(this);
   }
   get canRecruit(){return this.state==='ready'&&!this.clock&&(!this.depth||this.wave===1)}
+  get team(){return this.mate?[this.hero,this.mate]:this.hero?[this.hero]:[]}
+  get active(){return this.second&&this.mate||this.hero}
+  deploy(a,b){
+    if(!this.canRecruit||!roster[a]||!Number.isInteger(a)||b!=null&&!match(a,b))return false;
+    const old=this.team;
+    const create=(id,second)=>{
+      const h=old.find(v=>v.id===id)||new Hero(this,id);
+      if(second)h.second=true;else delete h.second;
+      h.hp=h.max;
+      if(second&&!old.includes(h))Object.assign(h,this.stage.high[this.stage.fork-118]);
+      return h;
+    };
+    this.hero=create(a,false);
+    this.mate=b==null?null:create(b,true);
+    this.second=false;
+    this.duo=this.mate?new Resonance(a,b):null;
+    return true;
+  }
   recruit(id){
+    if(this.mate)return this.deploy(id,this.mate.id===id?this.hero.id:this.mate.id);
     if(!this.canRecruit||!Number.isInteger(id)||!roster[id])return false;
     const prev=this.hero;
     if(prev?.id===id)return true;
@@ -234,6 +254,11 @@ class Battle{
   // transient battlefield state, route coordinates and completed chests behind.
   descend(previous){
     if(!this.depth||this.wave!==1||this.state!=='ready'||this.clock||previous.state!=='won'||previous.trial||previous.depth||previous.expedition)return false;
+    if(previous.mate){
+      this.deploy(previous.hero.id,previous.mate.id);
+      this.duo.energy=previous.duo.energy;this.duo.cd=previous.duo.cd;
+      this.mate.xp=previous.mate.xp;this.mate.path=previous.mate.path;this.mate.rest();
+    }
     this.wave=11;this.prepareTide();this.depth.cores=2;
     this.slots=previous.slots.map(t=>t?{...t}:null);
     for(const t of this.slots)if(t){delete t.lock;delete t.charge}
@@ -263,7 +288,10 @@ class Battle{
   setTide(high,duration){
     const tide=this.tide,changed=high!==tide.high;
     tide.high=high;tide.left=tide.duration=duration;
-    if(changed&&this.hero?.id===1)this.hero.recharge(3);
+    if(changed)for(const h of this.team){
+      if(h.id===1)h.recharge(3);
+      if(this.duo?.id===4&&!h.down)h.hp=Math.min(h.max,h.hp+24);
+    }
     if(changed&&this.stage===abyss){
       for(const e of this.enemies){
         if(e.hp<=0||e.route===this.route||e.s<this.stage.fork||e.s>=e.route.length-180)continue;
@@ -289,7 +317,7 @@ class Battle{
     const id=this.fleet.active,n=this.fleet.levels[id];
     let targets=this.enemies.filter(e=>e.hp>0);
     if(!targets.length)return false;
-    if(id===2&&this.life===20&&!this.hero?.cd)return false;
+    if(id===2&&this.life===20&&!this.team.some(h=>h.cd))return false;
     this.fleetCD=this.tech(1,8)?24:28;
     if(id===0){
       for(const e of targets)this.damage(e,80+40*n,'cannon');
@@ -300,7 +328,7 @@ class Battle{
       }
     }else if(id===2){
       this.life=Math.min(20,this.life+1+n);
-      this.hero?.recharge(8);
+      for(const h of this.team)h.recharge(8);
     }else{
       const e=targets.reduce((a,b)=>a.hp>=b.hp?a:b);
       targets=[e];this.damage(e,e.max*(10+3*n)/100,'shock');
@@ -352,7 +380,7 @@ class Battle{
       this.wire={a:this.pads[a],b:this.pads[b],left:4,caught:new Set()};
       this.wireCD=(this.voyage?.has(7)?8:12)-(this.earned(4)?4:0)-Number(this.tech(1,5));
       this.voyage?.volley(this);
-      if(this.hero?.id===2)this.hero.recharge(5);
+      this.team.find(h=>h.id===2)?.recharge(5);
     }
   }
   intercept(dt){
@@ -388,7 +416,7 @@ class Battle{
     this.state='ready';this.emit('gift',id);
   }
   spawnEnemy(kind,mult){
-    const base=beasts[kind], hp=Math.round(base.hp*mult*(this.voyage?.wind==='armor'?1.25:1));
+    const base=beasts[kind], hp=Math.round(base.hp*mult*(this.duo?1.09+.009*Math.min(this.wave,15):1)*(this.voyage?.wind==='armor'?1.25:1));
     this.enemies.push({...base,kind,hp,max:hp,id:this.uid++,s:0,
       route:this.stage.high,frozen:0,exposed:0,ember:0,shatterCD:0,freezeCD:0,stun:0,slow:0,wet:0,poison:0,venom:0,flash:0,push:0,...this.stage.high[0]});
     if(kind===9)this.enemies.at(-1).shield=Math.round(hp*.4);
@@ -467,6 +495,7 @@ class Battle{
     if(this.tech(1,4)&&source==='wave')n*=1.15;
     if(this.tech(2,2)&&source==='hero')n*=1.08;
     if(source==='hero')n*=1+.3*(this.depth?.ranks[2]||0)+(this.earned(5) ? .6 : 0);
+    if(this.duo)n*=this.duo.multiplier(e,source);
     const before=e.hp;
     const armored=e.kind===7&&!e.rage&&!e.wet;
     let hit=n*(e.wet&&this.voyage?.has(3)?1.15:1)*(e.exposed?1.2:1)*(armored?.68:1);
@@ -488,12 +517,13 @@ class Battle{
       this.emit('hit',e,before-Math.max(0,e.hp),{source,from});
     }
     if(e.hp<=0){
-      this.depth?.credit(e,this.wave);this.gold+=e.pay;this.kills++;this.hero?.credit(this);this.emit('kill',e);
-      this.voyage?.kill(this,e);
+      this.depth?.credit(e,this.wave);this.gold+=e.pay;this.kills++;for(const h of this.team)h.credit(this);
+      this.duo?.gain(4);this.emit('kill',e);
+      this.voyage?.kill(this,e);this.duo?.detonate(this,e);
     }
   }
   react(e,key){
-    this.reactions[key]++;
+    this.reactions[key]++;this.duo?.gain(3);
     this.emit('reaction',e,key);
   }
   immobilize(e,status,seconds){
@@ -509,7 +539,7 @@ class Battle{
     }
     if(e.ember){
       e.ember=0;this.immobilize(e,'stun',.5);
-      dmg*=1.3;this.react(e,'overload');
+      dmg*=this.duo?.id===3?1.495:1.3;this.react(e,'overload');
     }
     this.damage(e,dmg,source,from);
   }
@@ -562,7 +592,7 @@ class Battle{
     t.cd=st.delay;t.attacks++;
     if(this.voyage?.has(5)&&t.attacks%4===0){t.cd*=.2;this.emit('relic',p,'gear')}
     t.bearing=bearingTo(p,target);
-    this.hero?.split(this,p,st,targets);
+    for(const h of this.team)h.split(this,p,st,targets);
     if(type===1||type===3){
       const from=muzzle(t,p);
       t.recoil=.23;
@@ -593,12 +623,12 @@ class Battle{
     this.emit('fire',s.from,t.type,{key:s.key,angle:mountFrame(t)*Math.PI/16,port:s.port});
     delete s.tower;delete s.origin;
   }
-  pull(center){
+  pull(center,radius=160){
     // Pull along the actual route so enemies never cut across a cliff or fork.
     for(const e of this.enemies){
       if(e.hp<=0||e.route!==center.route||e===center)continue;
       const gap=center.s-e.s;
-      if(Math.abs(gap)>160)continue;
+      if(Math.abs(gap)>radius)continue;
       const origin={x:e.x,y:e.y};
       e.s+=gap*(bossKind(e.kind) ? .12 : .62);
       if(e.s<this.stage.fork)e.route=this.stage.high;
@@ -673,7 +703,9 @@ class Battle{
       this.timer+=delay;
     }
     this.voyage?.step(this,dt);
-    const blocked=this.hero?.step(this,dt);
+    const blocked=[],team=this.team;
+    for(const h of team)blocked.push(...(h.step(this,dt,blocked)||[]));
+    this.duo?.step(this,dt,blocked);
     for(let e of this.enemies){
       for(let key of ['stun','slow','frozen','exposed','ember','freezeCD','shatterCD','wet','flash','poison'])e[key]=Math.max(0,e[key]-dt);
       let burn=0;
@@ -694,7 +726,7 @@ class Battle{
         if(!e.stun&&!e.frozen){
           const pace=e.burst?2.3:e.dash?2.85:e.cast?(e.kind===8?0:.32):1;
           const guard=blocked?.includes(e)?(bossKind(e.kind)?.75:0):1;
-          const vortex=this.hero?.current(e)?(bossKind(e.kind)?.8:.48):1;
+          const vortex=team.some(h=>h.current(e))?(bossKind(e.kind)?.8:.48):1;
           e.s+=e.speed*dt*(this.voyage?.wind==='swift'?1.2:1)*(1-slow)*(wading ? .65 : 1)*pace*guard*vortex;
         }
       }
@@ -723,7 +755,9 @@ class Battle{
       if(!t)return;
       t.recoil=Math.max(0,t.recoil-dt);
       if(this.pads[i].sealed)return;
-      t.cd-=dt*(this.voyage?.fury?1.5:1)*(this.hero?.buff(this.pads[i])?(this.hero.path===1?1.9:1.5):1);
+      const smith=team.find(h=>h.buff(this.pads[i]));
+      const haste=smith?1+(smith.path===1?.9:.5)*smith.factor:1;
+      t.cd-=dt*(this.voyage?.fury?1.5:1)*Math.max(haste,this.duo?.haste(this.pads[i])||1);
       const rotating=mountIndex(t)>=0;
       if(t.cd>0&&!rotating)return;
       const st=this.stats(t),p=this.pads[i];
@@ -741,7 +775,8 @@ class Battle{
     if(!this.enemies.length&&this.spawn===order.length){
       for(const p of this.pads)p.sealed=0;
       this.shots=[];this.pools=[];this.wire=null;this.wireCD=0;this.slots.forEach(t=>{if(t)t.cd=t.recoil=0});
-      this.hero?.rest();
+      for(const h of team)h.rest();
+      if(this.duo){this.duo.finish(this);this.duo.cd=Math.max(0,this.duo.cd-8)}
       this.fleetCD=Math.max(0,this.fleetCD-8);
       if(this.tech(2,8)&&!this.trial&&this.wave%3===0)this.life=Math.min(20,this.life+1);
       if(this.trial||!this.depth&&this.wave===10){this.state='won';this.emit('end');return}
@@ -761,4 +796,4 @@ class Battle{
   }
 }
 
-if(typeof module!=='undefined')module.exports={Battle,Expedition,ports,Depth,bossKind,bossAt,abyssWave,Voyage,relics,schools,encounters,winds,Hero,roster,landing,stages,trials,beasts,mountFrame,muzzle,mountIndex,branches,reactions,newTower,pads,road,waves,causeway,fork,bridgeEnd,onBridge,tidePeriod,surgeLock};
+if(typeof module!=='undefined')module.exports={Battle,Resonance,bonds,match,Expedition,ports,Depth,bossKind,bossAt,abyssWave,Voyage,relics,schools,encounters,winds,Hero,roster,landing,stages,trials,beasts,mountFrame,muzzle,mountIndex,branches,reactions,newTower,pads,road,waves,causeway,fork,bridgeEnd,onBridge,tidePeriod,surgeLock};

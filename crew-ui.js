@@ -1,16 +1,16 @@
 let marching=false,goal=null;
 function heroHit(p){
-  const h=game.hero;
-  return !h.down&&Math.abs(p.x-h.x)<48&&p.y>h.y-102&&p.y<h.y+15;
+  return game.team.filter(h=>!h.down&&Math.abs(p.x-h.x)<48&&p.y>h.y-102&&p.y<h.y+15)
+    .sort((a,b)=>b.y-a.y)[0];
 }
 function heroMove(p){
   clearSelection();
-  if(!game.hero.move(game,p))notify(game.hero.down?'英雄正在休整':'请把英雄派到道路上');
+  if(!game.active.move(game,p))notify(game.active.down?'英雄正在休整':'请把英雄派到道路上');
   else saveNow();
 }
 function heroCast(){
   clearSelection();
-  const h=game.hero;
+  const h=game.active;
   if(!h.cast(game)){
     notify(h.down?'英雄正在休整':h.jump?'英雄即将落地':h.cd?'技能冷却中 · '+Math.ceil(h.cd)+' 秒':
       h.id===2&&game.enemies.length?'移动到防御塔附近再超频':h.info.action,2300);
@@ -18,7 +18,8 @@ function heroCast(){
   sync();
 }
 function heroHUD(){
-  const h=game.hero,m=$('hero'),e=$('ability');
+  twinHUD();
+  const h=game.active,m=$('hero'),e=$('ability');
   if(m.dataset.hero!==String(h.id)){
     m.dataset.hero=h.id;
     m.querySelector('img').src=artURL('h'+h.id);
@@ -27,23 +28,23 @@ function heroHUD(){
     e.title=h.info.skill+' (E) · '+h.info.action;
     $('actions').style.setProperty('--hero',h.info.color);
   }
-  m.querySelector('strong').textContent=h.down?'休整 '+Math.ceil(h.down):h.canSpec?'可专精 ↑':game.canRecruit?'选英雄':'英雄 Lv.'+h.level;
+  m.querySelector('strong').textContent=h.down?'休整 '+Math.ceil(h.down):h.canSpec?'可专精 ↑':game.mate?(h.second?'副':'主')+' Lv.'+h.level:game.canRecruit?'选英雄':'英雄 Lv.'+h.level;
   m.classList.toggle('shine',h.canSpec);
   m.querySelector('em').style.width=h.hp/h.max*100+'%';
   const inRange=h.id!==2||h.coverage(game)>0;
   e.querySelector('strong').textContent=!inRange&&!h.cd?'靠近炮塔':h.info.skill;
   const cd=Math.max(h.down,h.cd),mask=e.querySelector('i');
   mask.textContent=cd?Math.ceil(cd):'';
-  mask.style.background=cd?'conic-gradient(#07142aca '+360*cd/(h.down>h.cd?8:h.info.cd)+'deg,transparent 0)':'';
+  mask.style.background=cd?'conic-gradient(#07142aca '+360*cd/(h.down>h.cd?8:h.cooldown)+'deg,transparent 0)':'';
   e.classList.toggle('shine',game.state==='fight'&&inRange&&!cd&&!h.jump);
 }
-function totalWaves(){return journal.mastery.reduce((a,b)=>a+b,0)}
+function totalWaves(){return journal.mastery.reduce((a,b)=>a+b,0)-journal.pairedWaves}
 function available(id){return !!game.trial||totalWaves()>=roster[id].unlock}
 function crewPanel(id,btn,row){
-  const h=game.hero,r=roster[id],active=h.id===id,locked=!game.canRecruit;
+  const h=game.team.find(v=>v.id===id),r=roster[id],active=!!h,locked=!game.canRecruit;
   const portrait=(v,i)=>'<button data-act="crew'+i+'" style="--accent:'+v.color+'" class="portrait'+(id===i?' chosen':'')+'">'+
     '<img src="'+artURL('h'+i)+'" alt=""><strong>'+v.name+'</strong><small>'+v.role+'</small>'+
-    '<em>'+(h.id===i?'出战中':!available(i)?'再守 '+(v.unlock-totalWaves())+' 波':'熟练 '+journal.mastery[i])+'</em></button>';
+    '<em>'+(game.team.some(h=>h.id===i)?(game.hero.id===i?'主将':'副将'):!available(i)?'再守 '+(v.unlock-totalWaves())+' 波':'熟练 '+journal.mastery[i])+'</em></button>';
   const paths=r.paths.map(([name,desc],j)=>{
     const enabled=active&&h.canSpec;
     return '<button class="path'+(active&&h.path===j?' learned':'')+'" '+(enabled?'data-act="path'+j+'"':'disabled')+'>'+
@@ -53,32 +54,32 @@ function crewPanel(id,btn,row){
     available(id)?'熟练 '+journal.mastery[id]+' 波':'累计守住 '+r.unlock+' 波解锁';
   const tip=!available(id)?'首领试炼可自由体验全部英雄':!active&&locked?'本局英雄已锁定':
     active&&h.canSpec?'选择一项专精，本局生效':active&&h.path!==null?'专精已生效 · 本局保留':game.trial?'试炼全英雄开放 · 3 级出战':'全队击败 8 名敌人即可选择专精';
-  return '<span class="crewHint">拖动英雄或头像换位</span><span class="crewHint hot">E 释放技能</span><h1>英雄港湾</h1><div class="crew">'+roster.map(portrait).join('')+'</div>'+
-    '<section class="skillInfo"><img src="'+artURL('k'+id)+'" alt=""><b>'+r.skill+'　·　'+r.cd+' 秒</b><small>'+status+'</small>'+
+  return '<span class="crewHint">拖动头像换位</span><span class="crewHint hot">X 切换 · E 施法 · D 共鸣</span><h1>英雄港湾</h1><div class="crew">'+roster.map(portrait).join('')+'</div>'+
+    '<section class="skillInfo"><img src="'+artURL('k'+id)+'" alt=""><b>'+r.skill+'　·　'+(h?.cooldown||r.cd)+' 秒</b><small>'+status+'</small>'+
     '<div>'+r.action+'</div><div><b>天赋</b>　'+r.trait+'</div></section>'+
     '<div class="talents">'+paths.join('')+'</div>'+
-    row(btn('journal','航海日志'),'<span class="tip">'+tip+'</span>',btn(!active&&!locked&&available(id)?'recruit'+id:'close',
+    row(btn('tavern','酒馆'),btn('journal','日志'),'<span class="tip">'+tip+'</span>',btn(!active&&!locked&&available(id)?'recruit'+id:'close',
       !active&&!locked&&available(id)?'派遣出战':'返回战场','gold'));
 }
 function heroAction(val){
   const id=Number(val.at(-1));
   if(val.startsWith('recruit')){
     if(available(id)&&game.recruit(id)){
-      game.modified=true;
+      journal.lineup=game.team.map(h=>h.id);game.modified=true;
       show('');sync();saveNow();onHeroEvent('rally',game.hero);
       notify(game.hero.info.name+'出战 · 拖动英雄换位，按 E 施放技能',2100);
     }
   }else if(val.startsWith('path')){
-    const h=game.hero;
-    if(h.specialize(id)){
+    const h=game.team.find(v=>v.id===Number(modal.at(-1)));
+    if(h?.specialize(id)){
       show('');sync();saveNow();onHeroEvent('rally',h);
       notify('专精已习得 · '+h.info.paths[id][0]);
     }
   }else return false;
   return true;
 }
-function onHeroEvent(name,p,v){
-  const h=game.hero,color=h.info.color;
+function onHeroEvent(name,p,v,detail){
+  const h=[p,v,detail].find(o=>o instanceof Hero)||game.active,color=h.info.color;
   const from={x:h.x,y:h.y-43};
   if(name==='level'||name==='fallen'||name==='rally'||name==='spark'){
     particles(p,color,name==='level'?26:9,132);
@@ -159,7 +160,7 @@ function drawOrders(h){
       }
     });
   }
-  const ordering=marching||drag?.hero;
+  const ordering=h===game.active&&(marching||drag?.hero);
   if(!ordering&&!h.jump)return;
   const to=ordering?(goal||h):h.jump.to;
   if(ordering)rangeAt(to,h.id===2?330:h.range);
@@ -180,7 +181,9 @@ function drawHero(h){
   const {x,y,down,info,jump,face}=h;
   const flight=jump&&!reduced?Math.sin(jump.time/jump.duration*Math.PI):0;
   const swing=reduced?0:Math.sin(Math.min(1,(info.delay-h.reload)/.29)*Math.PI);
-  const rise=flight*135+swing*13+(reduced?0:Math.sin(now*3)*2);
+  const duet=game.duo?.field;
+  const assist=!reduced&&duet?Math.sin(Math.PI*Math.min(1,duet.time/.58))*39:0;
+  const rise=assist+flight*135+swing*13+(reduced?0:Math.sin(now*3)*2);
   ellipse(x,y,43,19,'#17253988','#07284e',7);
   ellipse(x,y,43,19,null,info.color,4);
   if(down){textAt('+'+Math.ceil(down),x,y+7,28,'#a6ffd8');return}
@@ -193,5 +196,7 @@ function drawHero(h){
   const top=y-106-rise;
   ctx.fillStyle='#071e39';ctx.fillRect(x-34,top-4,68,13);
   ctx.fillStyle='#5affac';ctx.fillRect(x-31,top-1,62*h.hp/h.max,7);
+  if(h.barrier)ellipse(x,y-50,62,70,'#ffbf3533','#ffe581',4);
+  if(game.mate&&game.active===h)star(x,top-20,12,'#fff19d');
   if(h.canSpec)textAt('↑',x+41,top+10,27,'#ffe565');
 }

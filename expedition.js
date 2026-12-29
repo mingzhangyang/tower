@@ -43,7 +43,7 @@ function makeExpedition(){
       // Map coordinates, chest identifiers and projectile targets are local.
       g.opened.clear();
       for(const t of g.slots)if(t){delete t.lock;delete t.charge}
-      if(g.hero)Object.assign(g.hero,g.stage.high[g.stage.fork-18]);
+      for(const h of g.team)Object.assign(h,g.stage.high[g.stage.fork-(h.second?118:18)]);
       g.modified=true;
       return true;
     }

@@ -15,7 +15,7 @@ function makeVoyage(dist){
     ['飞火流星','每 6 秒向领头敌人发射一枚能引爆毒素的炮弹。'],
     ['风暴线圈','换防电索冷却缩短至 8 秒，伤害增加 50%。'],
     ['疾风翼靴','英雄跳跃落地时震晕附近敌人 1.5 秒，冷却 5 秒。'],
-    ['赤心灵药','每击败一个敌人，英雄回复 14 点生命或缩短 1 秒休整。'],
+    ['赤心灵药','每击败一个敌人，生命比例最低的英雄回复 14 点生命或缩短 1 秒休整。'],
     ['残月镰刀','英雄的普攻额外对目标周围敌人造成 65% 攻击伤害。'],
     ['群星王冠','每波第一次施放英雄技能，剩余冷却时间减半。']
   ].map(([name,desc],id)=>({id,name,desc,school:Math.floor(id/4)}));
@@ -112,7 +112,7 @@ function makeVoyage(dist){
       return true;
     }
     tide(g){
-      if(this.wind==='spring'&&g.hero&&!g.hero.down)g.hero.hp=Math.min(g.hero.max,g.hero.hp+40);
+      if(this.wind==='spring')for(const h of g.team)if(!h.down)h.hp=Math.min(h.max,h.hp+40);
       const living=g.enemies.filter(e=>e.hp>0);
       if(this.has(0))for(const e of living)e.wet=Math.max(e.wet,3);
       if(this.paired(0)){
@@ -134,13 +134,13 @@ function makeVoyage(dist){
     }
     kill(g,e){
       this.count++;
-      const h=g.hero;
+      const h=g.team.sort((a,b)=>a.hp/a.max-b.hp/b.max)[0];
       if(h&&this.has(9)){
         if(h.down)h.down=Math.max(.001,h.down-1);
         else h.hp=Math.min(h.max,h.hp+14);
       }
       if(this.has(1)&&this.count%6===0){
-        g.skill=Math.max(0,g.skill-4);h?.recharge(4);
+        g.skill=Math.max(0,g.skill-4);for(const member of g.team)member.recharge(4);
         g.emit('relic',e,'sand');
       }
       if(this.has(4)&&this.count%4===0){
@@ -148,9 +148,9 @@ function makeVoyage(dist){
         this.area(g,e,132,32+g.wave*10);
       }
     }
-    cast(g){
+    cast(g,h=g.hero){
       if(this.has(11)&&!this.crowned){
-        this.crowned=true;g.hero.cd*=.5;g.emit('relic',g.hero,'crown');
+        this.crowned=true;h.cd*=.5;g.emit('relic',h,'crown');
       }
       if(!this.paired(2))return;
       const victim=g.enemies.filter(e=>e.hp>0).sort((a,b)=>b.hp-a.hp)[0];

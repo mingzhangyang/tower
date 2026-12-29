@@ -835,7 +835,7 @@ test('migrate a V6 fight with no relics, preserve settings and wait until future
   const old=Save.fresh();old.version=6;old.last='caldera';delete old.discovered;delete old.visited;
   old.mastery[1]=14;old.records.isle={wave:10,life:17};old.runs.caldera=Save.snapshot(g);
   const migrated=Save.decode(JSON.stringify(old)),copy=Save.restore(migrated.runs.caldera);
-  assert.equal(migrated.version,10);assert.deepEqual(migrated.mastery,old.mastery);
+  assert.equal(migrated.version,11);assert.deepEqual(migrated.mastery,old.mastery);
   assert.deepEqual(migrated.records,old.records);
   copy.embark();assert.equal(copy.voyage.offer,null);
   advance(copy,600);advance(g,600);
@@ -1063,7 +1063,7 @@ test('V7 migration preserves records, relic drafts and independent trial slots',
   old.runs.caldera=Save.snapshot(voyageGame());
   old.runs.trial7=Save.snapshot(heroFight(2,7));
   const saved=Save.decode(JSON.stringify(old));
-  assert.deepEqual(saved,{...old,fleet:{...Fleet.fresh(),sand:200,crystal:4,xp:50,legacy:{sand:80,crystal:2,xp:50}},version:10,deepest:0,highScore:0});
+  assert.deepEqual(saved,{...old,fleet:{...Fleet.fresh(),sand:200,crystal:4,xp:50,legacy:{sand:80,crystal:2,xp:50}},lineup:[old.runs.caldera.hero.id],version:11,deepest:0,highScore:0});
 });
 test('invalid abyss records, ranks, gates and elite timers are rejected at import',()=>{
   const g=castingGate(),book=Save.fresh();at(g,568,11);
@@ -1144,7 +1144,11 @@ function clearStop(g,id){
     if(g.state==='pick')g.choose(g.choices[0]);
     g.start();assert.equal(g.state,'fight');
     g.spawn=g.order.length;g.tick(1/60);
-    if(g.state==='pick')g.choose(g.choices[0]);
+    if(g.state==='pick'){
+      // Isolate route rewards from random cooldown, gold or life gifts.
+      g.choices=[0,1,2].filter(i=>!g.boons.has(i));
+      g.choose(g.choices[0]);
+    }
   }
 }
 test('stop rewards apply once after both waves, stack with equipment and survive crossings',()=>{
@@ -1227,7 +1231,7 @@ test('V8 records, abyss ranks, medals and state are isolated when upgrading',()=
   const g=castingGate();g.depth.ranks=[1,2,3];old.highScore=3251;old.deepest=14;
   old.last='abyss';old.runs.abyss=Save.snapshot(g);old.wins=[5,8];
   const b=Save.decode(JSON.stringify(old));
-  assert.deepEqual(b,{...old,fleet:{...Fleet.fresh(),sand:448,crystal:8,xp:240,legacy:{sand:328,crystal:6,xp:240}},version:10,medals:Array(16).fill(0),furthest:0});
+  assert.deepEqual(b,{...old,fleet:{...Fleet.fresh(),sand:448,crystal:8,xp:240,legacy:{sand:328,crystal:6,xp:240}},lineup:[g.hero.id],version:11,medals:Array(16).fill(0),furthest:0});
   b.runs.expedition=Save.snapshot(fleet());b.runs.trial12=Save.snapshot(dragonFight());
   assert.deepEqual(Save.decode(JSON.stringify(b)),b);
 });

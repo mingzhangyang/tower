@@ -95,8 +95,8 @@ function makeAbyss(sampleRoad,dist,bossKind){
       e.cast={left:2.8,duration:2.8,gate};
       g.emit('cast',e);
     }
-    const target=e.route[e.cast.gate],h=g.hero;
-    if(h&&!h.jump&&!h.down&&dist(h,target)<113){
+    const target=e.route[e.cast.gate];
+    if(g.team.some(h=>!h.jump&&!h.down&&dist(h,target)<113)){
       g.interrupt(e);g.emit('seal',target);return;
     }
     if((e.cast.left-=dt)>1e-8)return;

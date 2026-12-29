@@ -1,16 +1,17 @@
 // Compact checkpoints. Routes, pad references, targets and firing towers
 // regain object identity on load. Particles and audio are intentionally transient.
 const Save=(()=>{
-  const sim=typeof module==='undefined'?{Battle,Hero,beasts,branches,Voyage,winds,bossKind,Expedition,ports}:require('./battle');
+  const sim=typeof module==='undefined'?{Battle,Resonance,Hero,beasts,branches,Voyage,winds,bossKind,Expedition,ports}:require('./battle');
   const fleetAPI=typeof module==='undefined'?Fleet:require('./fleet');
   const slots=['caldera','isle','trial5','trial6','trial7','abyss','trial8','expedition','trial12'];
   const key=g=>g.expedition?'expedition':g.trial?'trial'+g.trial:g.stage.id;
-  const fresh=()=>({version:10,fleet:fleetAPI.fresh(),medals:Array(16).fill(0),furthest:0,deepest:0,highScore:0,discovered:[],visited:[],last:'expedition',runs:{},mastery:[0,0,0,0],gifts:[],wins:[],
+  const fresh=()=>({version:11,pairedWaves:0,lineup:[0,1],fleet:fleetAPI.fresh(),medals:Array(16).fill(0),furthest:0,deepest:0,highScore:0,discovered:[],visited:[],last:'expedition',runs:{},mastery:[0,0,0,0],gifts:[],wins:[],
     records:{isle:{wave:0,life:0},caldera:{wave:0,life:0}},settings:null});
   const stars=life=>life===20?3:life>=10?2:life>0?1:0;
   function award(book,g){
     const completed=g.state==='won'?g.wave:g.wave-1;
-    book.mastery[g.hero.id]++;
+    if(g.mate)book.pairedWaves++;
+    for(const h of g.team)book.mastery[h.id]++;
     g.payout=fleetAPI.reward(book.fleet,completed,g.state==='won');
     if(g.expedition){
       book.furthest=Math.max(book.furthest,completed);
@@ -35,7 +36,7 @@ const Save=(()=>{
       path:g.expedition?.path,depth:g.depth,voyage:g.voyage,map:g.stage.id,trial:g.trial,state:g.state,wave:g.wave,gold:g.gold,life:g.life,kills:g.kills,
       fleetCD:g.fleetCD,clock:g.clock,uid:g.uid,spawn:g.spawn,timer:g.timer,skill:g.skill,wireCD:g.wireCD,
       modified:g.modified,opened:[...g.opened],boons:[...g.boons],choices:g.state==='pick'?g.choices:null,
-      reactions:g.reactions,tide:g.tide,hero:g.hero,slots:g.slots,seals:g.pads.map(p=>p.sealed),
+      reactions:g.reactions,tide:g.tide,hero:g.hero,mate:g.mate||undefined,duo:g.duo||undefined,second:g.mate?!!g.second:undefined,slots:g.slots,seals:g.pads.map(p=>p.sealed),
       pools:g.pools,wire:w&&{a:g.pads.indexOf(w.a),b:g.pads.indexOf(w.b),left:w.left,caught:[...w.caught]},
       count:g.enemies.length,
       enemies:enemies.map(e=>({...e,route:e.route===g.stage.high?'high':'low'})),
@@ -145,12 +146,31 @@ const Save=(()=>{
     g.positionRaft();
     list(s.seals,8,8).forEach((v,i)=>g.pads[i].sealed=num(v,0,4.5));
     g.slots=list(s.slots,8,8).map(tower);
-    const h=s.hero;
-    g.hero=new sim.Hero(g,int(h.id,3));
-    Object.assign(g.hero,fields(h,'x y hp down cd reload boost face'),{xp:int(h.xp,4e7+50),path:h.path===null?null:int(h.path,1)});
-    g.hero.holding=list(h.holding,h.id===0?2:1).map(n=>int(n,4e7));
-    if(h.jump)g.hero.jump={from:point(h.jump.from),to:point(h.jump.to),time:num(h.jump.time),duration:num(h.jump.duration,.01,5)};
-    if(h.zone)g.hero.zone=fields(h.zone,'x y left timer');
+    function member(h,second=false){
+      const hero=new sim.Hero(g,int(h.id,3));
+      if(second)hero.second=true;
+      if(h.barrier!=null)hero.barrier=num(h.barrier,0,100);
+      Object.assign(hero,fields(h,'x y hp down cd reload boost face'),{xp:int(h.xp,4e7+50),path:h.path===null?null:int(h.path,1)});
+      hero.holding=list(h.holding,h.id===0?2:1).map(n=>int(n,4e7));
+      if(h.jump)hero.jump={from:point(h.jump.from),to:point(h.jump.to),time:num(h.jump.time),duration:num(h.jump.duration,.01,5)};
+      if(h.zone)hero.zone=fields(h.zone,'x y left timer');
+      return hero;
+    }
+    g.hero=member(s.hero);
+    if(s.mate){
+      g.mate=member(s.mate,true);
+      check(g.hero.id!==g.mate.id);
+      g.second=bool(s.second);
+      const d=s.duo,f=d.field;
+      const duo=g.duo=new sim.Resonance(g.hero.id,g.mate.id);
+      check(d.id===duo.id);
+      duo.energy=num(d.energy,0,100);duo.budget=num(d.budget,0,18);duo.cd=num(d.cd,0,24);
+      if(f){
+        check(g.state==='fight'&&duo.cd>0);
+        duo.field={...point(f),s:num(f.s,0,10000),high:bool(f.high),time:num(f.time,0,6),pulse:int(f.pulse,10)};
+      }
+    }else check(!s.duo);
+    if(g.duo?.id!==1||!g.duo.field)check(!g.team.some(h=>h.barrier));
     const w=s.wire;
     if(w){
       check(w.a!==w.b);
@@ -166,6 +186,7 @@ const Save=(()=>{
       const unit={...sim.beasts[kind],kind,route,id:int(e.id,4e7),s:num(e.s,0,route.length+100),
         hp:num(e.hp,-1e12,1e14),max:num(e.max,1,1e14),
         ...fields(e,'x y frozen exposed ember shatterCD freezeCD stun slow wet poison venom flash push')};
+      if(e.brand){check(g.duo?.id===5&&g.duo.field);unit.brand=bool(e.brand)}
       if(e.back!=null||e.push>0)unit.back=num(e.back);
       if(kind===9)unit.shield=num(e.shield,0,Math.round(unit.max*.4));
       if(kind===10||kind===11){
@@ -213,7 +234,7 @@ const Save=(()=>{
     check(text.length<2e6);
     const raw=JSON.parse(text),b=fresh();
     const allowed=raw.version>=9?slots:slots.slice(0,raw.version===8?7:5);
-    check([6,7,8,9,10].includes(raw.version)&&allowed.includes(raw.last));
+    check([6,7,8,9,10,11].includes(raw.version)&&allowed.includes(raw.last));
     if(raw.version>=9){
       b.medals=list(raw.medals,16,16).map(n=>int(n,3));
       b.furthest=int(raw.furthest,10);
@@ -244,7 +265,12 @@ const Save=(()=>{
       check(allowed.includes(id)&&id===key(g));
       b.runs[id]=snapshot(g);
     }
-    if(raw.version===10){
+    if(raw.version===11){
+      b.lineup=unique(raw.lineup,2,3,1);
+      b.pairedWaves=int(raw.pairedWaves??0,Math.floor(b.mastery.reduce((a,n)=>a+n,0)/2));
+    }
+    else if(b.runs[b.last])b.lineup=[b.runs[b.last].hero.id];
+    if(raw.version>=10){
       const f=raw.fleet;
       const amounts=a=>({sand:int(a.sand,1e12),crystal:int(a.crystal,1e12),xp:int(a.xp,1e12)});
       b.fleet={...amounts(f),active:int(f.active,3),levels:list(f.levels,4,4).map(n=>int(n,5,1)),

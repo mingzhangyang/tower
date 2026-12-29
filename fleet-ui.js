@@ -1,8 +1,9 @@
-const fleetViews=['home','dockyard','research','captain'];
+const fleetViews=['home','dockyard','research','captain','tavern'];
 let vessel=0,branch=0;
 const fleetImage=i=>'<img src="'+artURL('ship'+i)+'" alt="">';
 const income=a=>'星砂 +'+a.sand+(a.crystal?'　龙晶 +'+a.crystal:'')+'　经验 +'+a.xp;
 function fleetPanel(view){
+  if(view==='tavern')return tavernPanel();
   const f=journal.fleet,id=f.active,rank=Fleet.level(f),ship=Fleet.ships[id];
   const home=view==='home';
   const action=(key,body,cls='navyBtn',disabled=false)=>
@@ -27,7 +28,7 @@ function fleetPanel(view){
       action('research','<img src="'+artURL('port2')+'" alt=""><strong>潮汐研究所　'+f.tech.reduce((a,b)=>a+b,0)+'/24</strong>','station lab')+
       action('dockyard','<i></i>'+fleetImage(id)+'<strong>旗舰船坞　›</strong>','station moored')+
       '<div class="fleetBar"><div><b>'+ship[0]+'　Lv.'+f.levels[id]+'</b>　'+ship[1]+'<small>'+ship[2](f.levels[id])+'</small></div>'+
-      action('maps','选择海域','blue')+action('returnRun',resume+'　›','gold')+'</div>'+
+      action('tavern','英雄酒馆','navyBtn')+action('maps','选择海域','blue')+action('returnRun',resume+'　›','gold')+'</div>'+
       (f.legacy?action('captain','历史补给已到账　›','legacy'):'');
   }else if(view==='dockyard'){
     const [name,skill,desc]=Fleet.ships[vessel],n=f.levels[vessel];
@@ -89,7 +90,7 @@ function fleetEffects(targets,id){
   const color=['#ffbe44','#77faff','#75ff91','#e690ff'][id];
   tone(180+id*70,1080,.45,.16,'triangle');
   if(id===2){
-    for(const p of [game.hero,{x:1550,y:322}]){
+    for(const p of [...game.team,{x:1550,y:322}]){
       effect('ring',p,.8,{color,radius:160});particles(p,color,28,180);
     }
   }else for(const e of targets){

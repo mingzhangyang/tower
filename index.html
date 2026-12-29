@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
-<title>潮汐防线 · V10 舰队母港</title>
+<title>潮汐防线 · V11 双星共鸣</title>
 <link rel="icon" href="assets/i2.webp">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -68,6 +68,8 @@
   <button id="ability" aria-label="英雄技能">
    <span class="orb"><img alt=""><i></i></span><kbd>E</kbd><strong></strong>
   </button>
+  <button id="partner" hidden><img alt=""><em></em><strong></strong></button>
+  <button id="duet" hidden><img alt=""><span></span><i></i><kbd>D</kbd></button>
   <div id="deck"></div>
   <button id="treasure" title="遗物与奇遇 (R)" aria-label="遗物与奇遇"></button>
   <button id="flagship" hidden></button>
@@ -87,6 +89,7 @@
 </main>
 <audio id="music" src="assets/theme.mp3" loop preload="none"></audio>
 <input type="file" id="file" accept="application/json,.json" hidden>
+<script src="resonance.js"></script>
 <script src="heroes.js"></script>
 <script src="voyage.js"></script>
 <script src="abyss.js"></script>
@@ -103,6 +106,8 @@
 <script src="abyss-view.js"></script>
 <script src="expedition-ui.js"></script>
 <script src="fleet-ui.js"></script>
+<script src="duet-fx.js"></script>
+<script src="twins-ui.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

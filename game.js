@@ -87,9 +87,11 @@ function lightning(points,key){
   effect('light',points[0],.23,{points:key==='prism'?points:bolt,color,ends:points.slice(1),prism:key==='prism'});
 }
 function onEvent(name,p,v,detail){
+  if(name==='start'&&game.mate)entrance();
   if(['start','clear','end','gift'].includes(name))logProgress(name,p);
   if(['undertow','warp','seal','healer','mend','crack','boltRun'].includes(name)){abyssEvent(name,p,v);return}
   if(name==='ground'||name==='thunder'){stormEvent(name,p,v);return}
+  if(name==='duet'||name==='pulse')return duetEvent(name,p,v);
   if(name==='flagship')return fleetEffects(p,v);
   if(name==='treasure'){discover(p,v);return}
   if(name==='resonate'){resonate(p);return}
@@ -229,7 +231,7 @@ function onEvent(name,p,v,detail){
     else if(game.voyage.offer)openTreasure();
     else{
       const unlock=roster.find(r=>r.unlock===totalWaves());
-      notify('守住第 '+(game.wave-1)+' 波 · +'+p+' 金币　'+income(game.payout)+(game.depth&&(game.wave-1)%5===0?'　星核 +1':unlock?'　解锁 '+unlock.name:game.hero.canSpec?'　点头像选择专精':''),2900);
+      notify('守住第 '+(game.wave-1)+' 波 · +'+p+' 金币　'+income(game.payout)+(game.depth&&(game.wave-1)%5===0?'　星核 +1':unlock?'　解锁 '+unlock.name:game.team.some(h=>h.canSpec)?'　点头像选择专精':''),2900);
     }
   }else if(name==='end'){
     clearSelection();show(game.state);
@@ -239,7 +241,7 @@ function onEvent(name,p,v,detail){
     }
     tone(370,game.life?1390:55,.68,.13);
   }else if(name==='gift')notify('已获得 · '+gifts[p].name);
-  else onHeroEvent(name,p,v);
+  else onHeroEvent(name,p,v,detail);
 }
 function clearSelection(){
   thunderPick=null;marching=false;goal=null;
@@ -381,7 +383,10 @@ function reset(map=game?.expedition?'expedition':game?.stage.id||'caldera',trial
   game=run?Save.restore(run,onEvent):new Battle(onEvent,map,trial);
   game.fleet=journal.fleet;
   if(previous)game.descend(previous);
-  else if(!run)game.recruit(0);
+  else if(!run){
+    const lineup=journal.lineup.filter(available);
+    game.deploy(...(lineup.length?lineup:[0]));
+  }
   game.embark();sailAfterPick=false;inspected=game.voyage.owned[0]??0;
   prepareScene();
   if(game.state==='fight')show('pause');
@@ -532,7 +537,7 @@ function show(which){
   else if(which.startsWith('crew'))html=crewPanel(Number(which.at(-1)),btn,row);
   else if(which==='journal')html=journalPanel(btn,row);
   else if(which==='replace'){
-    const n=pendingImport.mastery.reduce((a,b)=>a+b,0);
+    const n=pendingImport.mastery.reduce((a,b)=>a+b,0)-pendingImport.pairedWaves;
     html=title('导入这份存档？')+'备份累计守住 '+n+' 波，将覆盖当前所有战役、试炼和记录。'+row(btn('journal','取消'),btn('replace','确认覆盖','red'));
   }else if(which==='evolve')html=evolutionPanel();
   else if(which.startsWith('book'))html=fieldGuide();
@@ -549,7 +554,7 @@ function show(which){
     html=title('灯塔守卫指南')+'<div class="guide"><p>'+(game.expedition?'每站守住两波领取奖励。拖塔连接两座雷印台，反击龙王。':game.trial===12?'拖塔连接两座雷印台，电索冷却时也能反击龙王。':game.trial===8?'点击紫色星门派出英雄，或按 Q 打断海妖跃迁。':game.depth?'深渊每 <b>5 波</b> 出现首领，守住即得星核。按 G 打开星炉。':'守住 <b>10 波</b> 海盗，保护右侧灯塔。击败敌人赚取金币。')+'<br>点击石台建塔，点击防御塔升级或出售。<b>拖动塔可换位</b>，不消耗金币。<br>战中换防可架设 <b>4 秒电索</b>，电击并眩晕过路敌人，基础冷却 12 秒。</p>'+
     towers.map((t,j)=>'<div><img src="'+artURL('t'+j)+'"><b>'+t.name+'</b>　'+t.desc+'</div>').join('')+
     '<p><img src="assets/i2.webp"><b>怒潮击退</b>　击退全场敌人，削减生命并附加 6 秒潮湿。<br>2 级塔可进化，图鉴内可查看分支与联动。第 3、6、9 波后可选赐福。</p></div>'+
-    '<b>H 选英雄与专精　拖动英雄换位　E 施放技能　R 遗物</b><br>1–4 选塔　M 地图　B 图鉴　Q 怒潮　F 变速　空格 开战 / 暂停'+row(btn('settings','设置'),btn('forecast','潮汐预报'),btn('close','知道了','gold'));
+    '<b>H 英雄与专精　X 切换　D 共鸣　拖动英雄换位　E 施放技能　R 遗物</b><br>1–4 选塔　M 地图　B 图鉴　Q 怒潮　F 变速　空格 开战 / 暂停'+row(btn('settings','设置'),btn('forecast','潮汐预报'),btn('close','知道了','gold'));
   }else if(which==='forecast'){
     const high=game.tide.high,volcano=game.stage.id==='caldera';
     const chart=(isHigh,label)=>'<article class="'+(high===isHigh?'current':'')+'"><canvas width="440" height="228"></canvas>'+label+'</article>';
@@ -635,7 +640,7 @@ $('dialog').onclick=e=>{
     }
     return;
   }
-  if(fleetAction(val)||routeAction(val)||treasureAction(val)||heroAction(val)||fileAction(val))return;
+  if(tavernAction(val)||fleetAction(val)||routeAction(val)||treasureAction(val)||heroAction(val)||fileAction(val))return;
   if(val==='close'){dismiss();return}
   if(val.startsWith('sail-'))return selectGame(val.slice(5));
   if(val.startsWith('duel-')){
@@ -684,6 +689,7 @@ canvas.onpointerdown=e=>{
   if(modal||e.button!==0||!e.isPrimary)return;
   let from=pointer(e);
   if(marching||buy===null&&heroHit(from)&&hit(from)===null){
+    if(!marching)game.second=!!game.mate&&heroHit(from)===game.mate;
     drag={from,hero:true,id:e.pointerId};
   }else drag={from,slot:hit(from),id:e.pointerId};
 };
@@ -752,18 +758,18 @@ $('maps').onclick=()=>show(game.expedition?'chart':'maps');
 let blockClick=false;
 $('hero').onpointerdown=e=>{
   blockClick=false;
-  if(e.button===0&&e.isPrimary&&!game.hero.down)
+  if(e.button===0&&e.isPrimary&&!game.active.down)
     drag={id:e.pointerId,from:pointer(e),hero:true,portrait:true};
 };
 $('hero').onclick=e=>{
   if(e.detail&&blockClick){blockClick=false;return}
-  clearSelection();show('crew'+game.hero.id);
+  clearSelection();show('crew'+game.active.id);
 };
 $('ability').onclick=heroCast;
 $('ability').onpointerenter=e=>{
   if(e.pointerType!=='mouse'||modal)return;
-  const r=game.hero.info,t=$('tooltip');
-  t.style.left='383px';t.innerHTML='<b>'+r.skill+' · 冷却 '+r.cd+' 秒</b><br>'+r.action;t.hidden=false;
+  const r=game.active.info,t=$('tooltip');
+  t.style.left='383px';t.innerHTML='<b>'+r.skill+' · 冷却 '+game.active.cooldown+' 秒</b><br>'+r.action;t.hidden=false;
 };
 $('ability').onpointerleave=hideTip;
 $('book').onclick=()=>show('book');
@@ -805,6 +811,8 @@ window.addEventListener('keydown',e=>{
   if(e.code==='KeyR')openTreasure();
   if(e.code==='KeyH')$('hero').click();
   if(e.code==='KeyE')heroCast();
+  if(e.code==='KeyD')castDuet();
+  if(e.code==='KeyX'&&game.mate)switchHero();
   if(e.code==='KeyP')show('home');
   if(e.code==='KeyW')fleetCast();
   if(e.code==='KeyQ')surge();
@@ -822,6 +830,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 let last=0,acc=0,hudTime=0,finale=0;
 function frame(time){
+  if(modal==="tavern")rehearse(time);
   const dt=Math.min(.1,(time-last)/1000);
   last=time;
   if(!modal||finale>0){

@@ -1,9 +1,9 @@
-const saveKey='tidewatch.v10';
+const saveKey='tidewatch.v11';
 let journal=Save.fresh(),pendingImport,storageOK=true,protectSave=false,lastSave=0;
 function readJournal(){
   let raw;
   // Migrate by copying forward. The previous build keeps its own backup.
-  try{raw=localStorage.getItem(saveKey)??localStorage.getItem('tidewatch.v9')??localStorage.getItem('tidewatch.v8')??localStorage.getItem('tidewatch.v7')??localStorage.getItem('tidewatch.v6')}
+  try{raw=localStorage.getItem(saveKey)??localStorage.getItem('tidewatch.v10')??localStorage.getItem('tidewatch.v9')??localStorage.getItem('tidewatch.v8')??localStorage.getItem('tidewatch.v7')??localStorage.getItem('tidewatch.v6')}
   catch{storageOK=false}
   if(raw){
     try{journal=Save.decode(raw)}
@@ -58,7 +58,7 @@ function fileAction(val){
     saveNow();
     const a=document.createElement('a');
     a.href=URL.createObjectURL(new Blob([JSON.stringify(journal)],{type:'application/json'}));
-    a.download='Tidewatch-V10.json';a.click();
+    a.download='Tidewatch-V11.json';a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),5000);
   }else if(val==='import'){
     $('file').value='';$('file').click();
