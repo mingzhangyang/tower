@@ -1,12 +1,12 @@
 // World coordinates are measured on the island, with foreshortening on the y axis.
 const squash=.76;
 const dist=(a,b)=>Math.hypot(a.x-b.x,(a.y-b.y)/squash);
-const pads=[[276,214],[508,305],[545,494],[621,656],[940,367],[1047,654],[1136,478],[1309,202]].map(([x,y])=>({x,y}));
-const road=(()=>{
-  const knots=[[107,520],[222,522],[295,504],[339,459],[350,330],[377,257],[425,218],[489,203],[550,217],[605,261],[635,335],[647,467],[670,552],[710,608],[773,644],[850,658],[930,638],[983,594],[1021,524],[1042,422],[1065,333],[1102,284],[1165,259],[1221,265],[1279,300],[1325,370],[1370,406],[1433,412],[1508,393]];
+const pads=[[276,214],[508,305],[465,622],[621,656],[940,367],[1047,654],[1136,478],[1309,202]].map(([x,y])=>({x,y}));
+const road=sampleRoad([[107,520],[222,522],[295,504],[339,459],[350,330],[377,257],[425,218],[489,203],[550,217],[605,261],[635,335],[647,467],[670,552],[710,608],[773,644],[850,658],[930,638],[983,594],[1021,524],[1042,422],[1065,333],[1102,284],[1165,259],[1221,265],[1279,300],[1325,370],[1370,406],[1433,412],[1508,393]]);
+function sampleRoad(knots){
   // Sample the spline at intervals of one world unit for constant ground speed.
   const path=[];
-  let prev={x:107,y:520}, rem=0;
+  let prev={x:knots[0][0],y:knots[0][1]}, rem=0;
   for(let i=0;i<knots.length-1;i++){
     for(let j=1;j<=24;j++){
       const t=j/24;
@@ -23,7 +23,25 @@ const road=(()=>{
     }
   }
   return path;
-})();
+}
+
+// Both routes share the dock and the approach to the lighthouse. The fork
+// belongs to the common path, so a push back past it resets the route choice.
+const fork=270, reunion=1110;
+const span=sampleRoad([[road[fork].x,road[fork].y],[390,465],[490,466],[593,466],
+                       [road[reunion].x,road[reunion].y]]);
+const causeway=[...road.slice(0,fork),...span,...road.slice(reunion)];
+const bridgeEnd=fork+span.length;
+const tidePeriod=7, surgeLock=6;
+const openingTides=[
+  // Initial high water and seconds until the first change for each wave.
+  [false,6],[true,5],[false,7],[true,4],[false,5],
+  [true,6],[false,7],[true,5],[false,5],[true,6]
+];
+function onBridge(e){
+  return e.route===causeway && e.s>fork+34 && e.s<bridgeEnd-35;
+}
+
 const towers=[
   {name:'火炮塔',cost:100,color:'#ff9b33',range:232,dmg:41,delay:1.04,desc:'炮弹溅射，轰击密集敌群'},
   {name:'冰晶塔',cost:120,color:'#53eaff',range:212,dmg:16,delay:1.2,desc:'冰环群攻，减速 42%'},
@@ -68,8 +86,33 @@ class Battle{
     this.emit=event;
     this.gold=300;this.life=20;this.wave=1;this.kills=0;this.clock=0;
     this.state='ready';this.skill=0;this.wire=null;this.wireCD=0;this.opened=new Set();this.boons=new Set();
-    this.slots=pads.map((p,i)=>i===1?newTower(0):i===4?newTower(1):null);
+    this.pads=pads.map(p=>({...p}));
+    this.prepareTide();
+    this.slots=this.pads.map((p,i)=>i===1?newTower(0):i===4?newTower(1):null);
     this.enemies=[];this.shots=[];this.uid=0;
+  }
+  prepareTide(){
+    const [high,duration]=openingTides[this.wave-1];
+    this.tide={high,duration,left:duration,level:Number(high)};
+    this.positionRaft();
+  }
+  positionRaft(){
+    const p=this.pads[2],level=this.tide.level;
+    p.x=pads[2].x-109*level;
+    p.y=pads[2].y+28*level;
+  }
+  setTide(high,duration){
+    const tide=this.tide,changed=high!==tide.high;
+    tide.high=high;tide.left=tide.duration=duration;
+    if(changed)this.emit('tide',high);
+  }
+  advanceTide(dt){
+    const t=this.tide;
+    t.left-=dt;
+    if(t.left<1e-8)this.setTide(!t.high,tidePeriod);
+    // One physical water level drives both the picture and the tower position.
+    t.level=Math.min(1,Math.max(0,t.level+(t.high?dt:-dt)/1.45));
+    this.positionRaft();
   }
   stats(t){
     const base=towers[t.type],lv=t.level-1,boost=this.boons.has(7);
@@ -83,21 +126,21 @@ class Battle{
   build(i,type){
     if(this.slots[i]||this.gold<towers[type].cost)return false;
     this.slots[i]=newTower(type);
-    this.gold-=towers[type].cost;this.emit('build',pads[i]);return true;
+    this.gold-=towers[type].cost;this.emit('build',this.pads[i]);return true;
   }
   upgrade(i){
     let t=this.slots[i],price=this.stats(t).price;
     if(t.level>=3||price>this.gold)return false;
-    this.gold-=price;t.level++;t.spent+=price;this.emit('build',pads[i]);return true;
+    this.gold-=price;t.level++;t.spent+=price;this.emit('build',this.pads[i]);return true;
   }
   sell(i){
-    this.gold+=this.stats(this.slots[i]).refund;this.slots[i]=null;this.emit('sell',pads[i]);
+    this.gold+=this.stats(this.slots[i]).refund;this.slots[i]=null;this.emit('sell',this.pads[i]);
   }
   move(a,b){
     [this.slots[a],this.slots[b]]=[this.slots[b],this.slots[a]];
-    this.emit('build',pads[b]);
+    this.emit('build',this.pads[b]);
     if(this.state==='fight'&&!this.wireCD&&a!==b){
-      this.wire={a:pads[a],b:pads[b],left:4,caught:new Set()};
+      this.wire={a:this.pads[a],b:this.pads[b],left:4,caught:new Set()};
       this.wireCD=12;
     }
   }
@@ -135,12 +178,14 @@ class Battle{
   spawnEnemy(kind,mult){
     const base=beasts[kind], hp=Math.round(base.hp*mult);
     this.enemies.push({...base,kind,hp,max:hp,id:this.uid++,s:0,
-      stun:0,slow:0,wet:0,poison:0,venom:0,flash:0,push:0,...road[0]});
+      route:road,stun:0,slow:0,wet:0,poison:0,venom:0,flash:0,push:0,...road[0]});
   }
   get cooldown(){return this.boons.has(4)?14:26}
   surge(){
     if(this.state!=='fight'||this.skill>0||!this.enemies.length)return false;
     this.skill=this.cooldown;
+    // A surge guarantees at least six seconds of high water.
+    if(!this.tide.high||this.tide.left<surgeLock)this.setTide(true,surgeLock);
     for(let e of this.enemies){
       e.wet=6;e.push=.7;e.back=Math.min(e.s,(this.boons.has(4)?570:285)*(e.kind===5?.55:1));
       this.damage(e,Math.ceil(e.max*(e.kind===5?.05:.18)));
@@ -196,8 +241,14 @@ class Battle{
     }
     this.emit('impact',target,type);
   }
+  remaining(e){
+    // On the dock, estimate using the route that is currently open.
+    const route=e.s<fork&&!this.tide.high?causeway:e.route;
+    return route.length-e.s;
+  }
   tick(dt){
     if(this.state!=='fight')return;
+    this.advanceTide(dt);
     this.clock+=dt;this.skill=Math.max(0,this.skill-dt);
     const [order,delay,mult]=waves[this.wave-1];
     this.timer-=dt;
@@ -210,16 +261,21 @@ class Battle{
       if(e.poison){this.damage(e,e.venom*dt*(this.boons.has(2)?2:1))}
       else e.venom=0;
       if(e.hp<=0)continue;
+      const before=e.s;
+      const wading=this.tide.high&&onBridge(e);
+      if(wading)e.wet=Math.max(e.wet,3);
       if(e.push>0){
         e.s=Math.max(0,e.s-e.back*Math.min(dt,e.push)/.7);e.push-=dt;
       }else{
         const slow=e.slow?(this.boons.has(1)?.6:.42)*(e.kind===5?.5:1):0;
-        if(!e.stun)e.s+=e.speed*dt*(1-slow);
+        if(!e.stun)e.s+=e.speed*dt*(1-slow)*(wading ? .65 : 1);
       }
-      if(e.s>=road.length){
+      if(before<fork&&e.s>=fork)e.route=this.tide.high?road:causeway;
+      if(e.s<fork)e.route=road;
+      if(e.s>=e.route.length){
         e.hp=0;this.life=Math.max(0,this.life-e.loss);this.emit('leak',e);
         if(!this.life){this.state='lost';this.emit('end');return}
-      }else Object.assign(e,road[Math.floor(e.s)]);
+      }else Object.assign(e,e.route[Math.floor(e.s)]);
     }
     this.intercept(dt);
     this.shots=this.shots.filter(s=>{
@@ -233,8 +289,8 @@ class Battle{
       if(t.cd>0)return;
       let target=null,range=this.stats(t).range;
       for(let e of this.enemies)
-        if(e.hp>0&&(!target||e.s>target.s)&&dist(e,pads[i])<range)target=e;
-      if(target)this.fire(t,pads[i],target);
+        if(e.hp>0&&(!target||this.remaining(e)<this.remaining(target))&&dist(e,this.pads[i])<range)target=e;
+      if(target)this.fire(t,this.pads[i],target);
     });
     this.enemies=this.enemies.filter(e=>e.hp>0);
     if(!this.enemies.length&&this.spawn===order.length){
@@ -243,6 +299,7 @@ class Battle{
       const reward=55+this.wave*5;
       this.gold+=reward;this.skill=Math.max(0,this.skill-8);
       this.state=this.wave++%3===0?'pick':'ready';
+      this.prepareTide();
       if(this.state==='pick'){
         const choices=gifts.map((_,j)=>j).filter(j=>!this.boons.has(j));
         this.choices=[];
@@ -253,4 +310,4 @@ class Battle{
   }
 }
 
-if(typeof module!=='undefined')module.exports={Battle,pads,road,waves};
+if(typeof module!=='undefined')module.exports={Battle,pads,road,waves,causeway,fork,bridgeEnd,onBridge,tidePeriod,surgeLock};

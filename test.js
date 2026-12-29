@@ -1,7 +1,7 @@
 // Run with node --test test.js. The tests advance the same 60 Hz simulation as the game.
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {Battle,waves}=require('./battle');
+const {Battle,waves,road,causeway,fork,bridgeEnd,onBridge,tidePeriod,surgeLock}=require('./battle');
 function finishWave(game,skill=false){
   game.start();
   for(let i=0;i<60*120&&game.state==='fight';i++){
@@ -75,4 +75,95 @@ test('ten waves, three choices, final boss defeated',()=>{
   assert.equal(g.state,'won');
   assert.equal(g.boons.size,3);
   assert.equal(g.kills,waves.reduce((n,[order])=>n+order.length,0));
+});
+
+function advance(g,frames){
+  for(let i=0;i<frames;i++)g.tick(1/60);
+}
+function tideBattle(){
+  const g=new Battle();
+  g.sell(1);g.sell(4);
+  g.start();
+  return g;
+}
+test('the tide clock only runs in battle and carries one platform and its cable',()=>{
+  const g=new Battle();
+  const dockX=g.pads[2].x;
+  advance(g,600);
+  assert.equal(g.tide.left,6);
+  g.start();
+  advance(g,315);
+  g.move(1,2);
+  const tower=g.slots[2];
+  advance(g,45);
+  assert.equal(g.tide.high,true);
+  assert.equal(g.tide.left,tidePeriod);
+  advance(g,90);
+  assert.equal(g.tide.level,1);
+  assert.ok(g.pads[2].x<dockX);
+  assert.equal(g.wire.b,g.pads[2]);
+  assert.equal(g.slots[2],tower);
+  assert.equal(new Battle().pads[2].x,dockX);
+  advance(g,330);
+  assert.equal(g.tide.high,false);
+  advance(g,90);
+  assert.equal(g.pads[2].x,dockX);
+});
+test('enemies commit at the fork, wade through high water and never teleport',()=>{
+  const g=tideBattle();
+  assert.ok(causeway.length<road.length-500);
+  for(let i=1;i<causeway.length;i++){
+    const a=causeway[i-1],b=causeway[i];
+    assert.ok(Math.hypot(a.x-b.x,a.y-b.y)<2);
+  }
+  advance(g,359);
+  const crossing=g.enemies.find(e=>onBridge(e)&&e.s<bridgeEnd-80);
+  assert.ok(crossing);
+  const before=crossing.s;
+  advance(g,1);
+  assert.equal(crossing.route,causeway);
+  assert.ok(Math.abs(crossing.s-before-crossing.speed*.65/60)<1e-6);
+  assert.equal(crossing.wet,3);
+  advance(g,120);
+  assert.ok(g.enemies.some(e=>e.s>fork&&e.route===road));
+  assert.ok(g.enemies.some(e=>e.s>bridgeEnd&&e.route===causeway));
+});
+test('surge closes the shortcut and pushed enemies choose again at the fork',()=>{
+  const g=tideBattle();
+  advance(g,235);
+  const e=g.enemies[0];
+  assert.equal(e.route,causeway);
+  assert.ok(onBridge(e));
+  assert.ok(g.surge());
+  assert.equal(g.tide.high,true);
+  assert.equal(g.tide.left,surgeLock);
+  advance(g,42);
+  assert.ok(e.s<fork);
+  advance(g,110);
+  assert.ok(e.s>fork);
+  assert.equal(e.route,road);
+  assert.ok(e.y<road[fork].y);
+});
+test('a surge never shortens high water and can rewind over the merge',()=>{
+  const g=tideBattle();
+  advance(g,363);
+  const e=g.enemies[0];
+  assert.ok(e.s>bridgeEnd);
+  const time=g.tide.left;
+  g.surge();
+  assert.equal(g.tide.left,time);
+  advance(g,42);
+  assert.ok(onBridge(e));
+  assert.equal(e.route,causeway);
+});
+test('towers favor the enemy closer to the lighthouse across different roads',()=>{
+  const g=tideBattle();
+  g.spawnEnemy(0,1);g.spawnEnemy(0,1);
+  const [a,b]=g.enemies;
+  Object.assign(a,{route:road,s:900},road[900]);
+  Object.assign(b,{route:causeway,s:560},causeway[560]);
+  g.build(1,0);
+  g.upgrade(1);g.upgrade(1);
+  advance(g,1);
+  assert.equal(g.shots[0].target,b);
 });

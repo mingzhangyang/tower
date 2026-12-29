@@ -75,14 +75,18 @@ function onEvent(name,p,v){
   }else if(name==='leak'){
     shake=13;tone(230,42,.57,.18,'triangle');
     effect('label',{x:1550,y:322},1,{str:'-'+p.loss,color:'#ff6c4e'});
+  }else if(name==='tide'){
+    tone(p?310:1600,p?2100:220,.7,.29,'noise');
+    if(game.wave===1&&!drag&&buy===null&&selected===null)
+      notify(p?'涨潮封桥！新到路口的敌人绕山通行':'退潮开桥！敌人将从石桥抄近路',1500);
   }else if(name==='wave'){
     effect('surge',{x:0,y:0},.9);shake=8;tone(290,5600,.74,.6,'noise');tone(136,46,.67,.19);
-    notify('怒潮来袭！潮湿敌人受到双倍雷伤',1450);
+    notify('怒潮封桥！潮湿敌人受到双倍雷伤',1450);
   }else if(name==='build'||name==='sell'){
     particles(p,'#ffe232',24,165);effect('ring',p,.5,{color:'#ffe75b',radius:97});tone(310,990,.24,.105);
   }else if(name==='start'){
     tone(125,63,.4,.21);
-    const warnings={1:'拖动防御塔换防，在两座石台间架起电索！',3:'铁甲龟出没！毒弩可以穿透重甲',6:'幽灵船长免疫冰晶减速',10:'深海霸主登岛！别让它靠近灯塔'};
+    const warnings={1:'低潮开桥！把防御塔拖到浮台上拦截敌人',2:'拖塔换防，在两座石台间架起电索！',3:'铁甲龟出没！毒弩可以穿透重甲',6:'幽灵船长免疫冰晶减速',10:'深海霸主登岛！别让它靠近灯塔'};
     notify(warnings[game.wave]||'第 '+game.wave+' 波来袭',1900);
   }else if(name==='clear'){
     clearSelection();tone(455,1300,.43,.13);
@@ -109,14 +113,18 @@ function chooseCard(i){
   $('deck').children[i].classList.add('selected');
   notify(towers[i].desc+'  ·  点击空石台建造',0);
 }
+function positionMenu(i){
+  const p=game.pads[i],el=$('manage');
+  el.style.left=p.x+'px';
+  el.style.top=(oy+p.y*ys+(p.y<438?55:-el.offsetHeight-122))+'px';
+}
 function manage(i){
   const t=game.slots[i],s=game.stats(t);
   const el=$('manage');
   el.innerHTML='<b>'+s.name+' · '+t.level+' 级</b><br>'+s.desc+'<br><small>伤害 '+s.dmg+'　射程 '+s.range+'　拖动换防</small>'+
   '<div class="row"><button class="blue" id="sell">出售 '+coin+s.refund+'</button>'+
   (t.level<3?'<button class="gold" id="upgrade">升级 '+coin+s.price+'</button>':'<b>已满级</b>')+'</div>';
-  el.hidden=false;el.style.left=pads[i].x+'px';
-  el.style.top=(oy+pads[i].y*ys+(pads[i].y<438?55:-el.offsetHeight-122))+'px';
+  el.hidden=false;positionMenu(i);
   $('sell').onclick=()=>{game.sell(i);clearSelection();sync()};
   if($('upgrade'))$('upgrade').onclick=()=>{
     if(!game.upgrade(i)){notify('还差 '+(s.price-game.gold)+' 金币');return}
@@ -134,7 +142,8 @@ function selectPad(i){
 }
 function surge(){
   clearSelection();
-  if(!game.surge())notify(game.skill>0?'怒潮还需 '+Math.ceil(game.skill)+' 秒冷却':'敌人登岛后，释放怒潮击退敌群');
+  if(game.surge())sync();
+  else notify(game.skill>0?'怒潮还需 '+Math.ceil(game.skill)+' 秒冷却':'敌人登岛后，释放怒潮击退敌群');
 }
 function launch(){
   if(game.state!=='ready')return;
@@ -151,15 +160,26 @@ function showTip(i){
   const box=$('tooltip');
   box.hidden=false;
   if(i===4){
-    box.style.left='274px';
-    box.innerHTML='<b>击退全场敌人 · 冷却 '+game.cooldown+' 秒</b><br>潮湿持续 6 秒，雷伤翻倍';
+    box.style.left='300px';
+    box.innerHTML='<b>击退全场敌人 · 冷却 '+game.cooldown+' 秒</b><br>立即封桥至少 6 秒，潮湿敌人雷伤翻倍';
   }else{
     const s=game.stats(newTower(i));
     box.style.left=(836+(i-1.5)*169)+'px';
     box.innerHTML='<b>'+s.desc+'</b><br>伤害 '+s.dmg+'　射程 '+s.range+'　间隔 '+s.delay.toFixed(2)+' 秒';
   }
 }
+function tideText(){
+  const t=game.tide;
+  return Math.ceil(t.left)+' 秒后'+(t.high?'退潮':'涨潮');
+}
 function sync(){
+  const t=game.tide;
+  $('forecast').classList.toggle('high',t.high);
+  $('forecast').classList.toggle('soon',game.state==='fight'&&t.left<=2);
+  $('tidePath').textContent=t.high?'满潮 · 绕山路':'低潮 · 走石桥';
+  $('nextTide').textContent=(game.state==='ready'?'开战':'')+tideText();
+  $('tideBar').style.width=100*t.left/t.duration+'%';
+  if(selected===2&&!$('manage').hidden)positionMenu(2);
   const life=String(game.life),gold=String(game.gold);
   if($('life').textContent!==life)$('life').textContent=life;
   if($('gold').textContent!==gold)$('gold').textContent=gold;
@@ -187,6 +207,9 @@ function reset(){
 function show(which){
   modal=which;drag=null;hover=null;hideTip();
   $('overlay').hidden=!which;
+  // Keep keyboard focus out of battle controls while a modal pauses the clock.
+  document.querySelector('header').inert=!!which;
+  $('actions').inert=$('manage').inert=!!which;
   audioStatus();
   if(!which)return;
   const btn=(val,label,cls='blue')=>'<button class="'+cls+'" data-act="'+val+'">'+label+'</button>';
@@ -208,7 +231,17 @@ function show(which){
     html=title('灯塔守卫指南')+'<div class="guide"><p>守住 <b>10 波</b> 海盗，保护右侧灯塔。击败敌人赚取金币。<br>点击石台建塔，点击防御塔升级或出售。<b>拖动塔可换位</b>，不消耗金币。<br>战中换防可架设 <b>4 秒电索</b>，电击并眩晕过路敌人，冷却 12 秒。</p>'+
     towers.map((t,j)=>'<div><img src="'+artURL('t'+j)+'"><b>'+t.name+'</b>　'+t.desc+'</div>').join('')+
     '<p><img src="assets/i2.webp"><b>怒潮击退</b>　击退全场敌人，削减生命并附加 6 秒潮湿。<br>每守住三波，选择一种永久强化。点击顶部旗帜查看敌情。</p></div>'+
-    '1–4 选塔　Q 怒潮　F 变速　空格 开战 / 暂停　Esc 取消'+row(btn('settings','设置'),btn('close','知道了','gold'));
+    '1–4 选塔　Q 怒潮　F 变速　空格 开战 / 暂停　Esc 取消'+row(btn('settings','设置'),btn('forecast','潮汐预报'),btn('close','知道了','gold'));
+  }else if(which==='forecast'){
+    const high=game.tide.high;
+    const chart=(isHigh,label)=>'<article class="'+(high===isHigh?'current':'')+'"><canvas width="440" height="228"></canvas>'+label+'</article>';
+    html=title('潮汐预报')+
+      '<div class="clockline">第 '+game.wave+' 波　'+(game.state==='ready'?'开战':'当前')+'为<b>'+(high?'满潮':'低潮')+'</b>　'+tideText()+'　之后每 '+tidePeriod+' 秒切换</div>'+
+      '<div class="chart">'+chart(false,'低潮 · 走石桥抄近路')+chart(true,'满潮 · 石桥淹没，绕山走')+'</div>'+
+      '<div class="tip"><b>换防</b>　浮台随潮移动。拖塔到浮台上，电索也会跟着扫过路面。<br>'+
+      '<b>涉水</b>　涨潮时已在桥上的敌人减速 35%，潮湿时受到双倍雷伤。<br>'+
+      '<b>怒潮</b>　主动封桥至少 '+surgeLock+' 秒。被冲回岔路前的敌人会重新选路。</div>'+
+      row(btn('guide','玩法指南'),btn('close','返回战场','gold'));
   }else if(which==='intel'){
     const list=waves[game.wave-1][0];
     html=title('第 '+game.wave+' 波 · 海盗情报')+'<div class="info">'+beasts.map((b,i)=>{
@@ -228,6 +261,19 @@ function show(which){
     (won?'灯塔剩余生命　<b>'+game.life+' / 20</b>':'试试在弯道集中火力，配合怒潮和雷暴塔。')+row(btn('reset','再战一次','gold'));
   }
   dialog.innerHTML=html+close;
+  if(which==='forecast')artReady.then(()=>dialog.querySelectorAll('canvas').forEach((c,i)=>{
+    const v=c.getContext('2d');
+    v.drawImage(sprites.isle,268,345,440,228,0,0,440,228);
+    if(i)v.drawImage(sprites.inlet,56,7);
+    v.translate(i?79:226,i?78:121);
+    if(i)v.rotate(-Math.PI/2);
+    for(const offset of [-22,0,22]){
+      v.beginPath();v.moveTo(offset-6,-12);v.lineTo(offset+5,0);v.lineTo(offset-6,12);
+      v.lineCap=v.lineJoin='round';
+      v.strokeStyle=i?'#0070a5':'#cf6b09';v.lineWidth=13;v.stroke();
+      v.strokeStyle='white';v.lineWidth=7;v.stroke();
+    }
+  }));
 }
 $('dialog').onclick=e=>{
   const val=e.target.closest('button')?.dataset.act;
@@ -244,7 +290,7 @@ function dismiss(){
 }
 $('overlay').onclick=e=>{if(e.target===$('overlay'))dismiss()};
 function hit(p){
-  let i=pads.findIndex((a,i)=>dist(p,a)<63||(game.slots[i]&&Math.abs(p.x-a.x)<52&&p.y<a.y&&p.y>a.y-96));
+  let i=game.pads.findIndex((a,i)=>dist(p,a)<63||(game.slots[i]&&Math.abs(p.x-a.x)<52&&p.y<a.y&&p.y>a.y-96));
   return i<0?null:i;
 }
 $('segments').innerHTML='<i></i>'.repeat(10);
@@ -315,6 +361,7 @@ $('tide').onpointerleave=hideTip;
 $('launch').onclick=launch;
 $('speed').onclick=faster;
 $('pause').onclick=()=>show('pause');
+$('forecast').onclick=()=>show('forecast');
 $('wave').onclick=()=>show('intel');
 $('settings').onclick=()=>show('settings');
 window.addEventListener('keydown',e=>{
@@ -335,7 +382,7 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('resize',()=>{
   resize();
   if(selected!==null&&game.slots[selected])manage(selected);
-  if(modal&&sprites.isle?.complete)render(0);
+  if(modal)artReady.then(()=>render(0));
 });
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden&&game.state==='fight'&&!modal)show('pause');
@@ -356,4 +403,5 @@ function frame(time){
   requestAnimationFrame(frame);
 }
 reset();resize();
-loadArt().then(()=>requestAnimationFrame(frame));
+const artReady=loadArt();
+artReady.then(()=>{render(0);requestAnimationFrame(frame)});
