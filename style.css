@@ -176,3 +176,10 @@ h1{font-size:44px;margin:0 0 15px;color:#ffdf65;text-shadow:0 4px 0 #7b3a16}
 .evolve{gap:7px;margin:18px auto 7px;width:80%;font-size:26px;padding:6px 14px}
 .evolve:disabled{filter:grayscale(1) brightness(.8);cursor:default;transform:none}
 #game:has(#overlay:not([hidden])) :is(#map,header,#actions,#manage){filter:blur(6px)}
+#boss{position:absolute;pointer-events:none;left:50%;transform:translateX(-50%);top:127px;width:426px;height:48px;display:flex;align-items:center;gap:12px;padding:0 12px 0 57px;border:3px solid #ffbb6c;border-radius:28px;background:linear-gradient(#5c314e,#29182d);box-shadow:0 0 0 3px #111d37,var(--shadow);font-size:22px;text-shadow:var(--text)}
+#boss img{position:absolute;width:69px;height:69px;left:-12px;top:-17px;filter:drop-shadow(0 4px 3px #231323ac)}
+#boss b{color:#ffe899;letter-spacing:1px}
+#boss div{position:relative;flex:1;border:3px solid #231329;background:#602134;border-radius:40px;overflow:hidden;line-height:25px;text-align:center}
+#boss i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(#ffae63,#ff472b 45%,#dc1449 75%,#ff5461)}
+#boss span{position:relative;text-shadow:0 2px 1px #471421,1px -1px 1px #471421;font-size:20px}
+#boss:not([hidden])~#notify{top:189px}

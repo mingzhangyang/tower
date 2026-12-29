@@ -110,7 +110,25 @@ const gifts=[
   {name:'乘风破浪',icon:'i3',desc:'全塔射程 +15%，攻速 +15%'}
 ];
 function newTower(type){
-  return {type,level:1,branch:null,attacks:0,cd:0,recoil:0,dir:1,spent:towers[type].cost};
+  return {type,level:1,branch:null,attacks:0,cd:0,recoil:0,bearing:Math.PI*3/16,spent:towers[type].cost};
+}
+// Match the 32 camera views and socket positions baked by art/mounts.py.
+// Bearing is on the ground plane. Only its projection uses camera elevation.
+const mountIndex=t=>t.type===0?(t.branch==null?0:t.branch+1):
+  t.type===2&&t.branch!==2?(t.branch==null?4:t.branch+5):-1;
+const bearingTo=(p,e)=>Math.atan2((e.y-p.y)/squash,e.x-p.x);
+const mountFrame=t=>(Math.round(t.bearing*16/Math.PI)%32+32)%32;
+const mountScale=t=>1.04+.085*(t.level-1);
+function muzzle(t,p,port=0){
+  if(mountIndex(t)<0)return {x:p.x,y:p.y-[0,69,64,79][t.type]*mountScale(t)};
+  const a=mountFrame(t)*Math.PI/16,c=Math.cos(a),s=Math.sin(a),k=mountScale(t);
+  let length=t.type===0?43:49,height=t.type===0?10:5,side=0;
+  if(t.branch===1){
+    if(t.type===0){
+      side=[12,-12,0][port];height=port===2?18:5;length=port===2?37:42;
+    }else side=[0,13,-13][port];
+  }
+  return {x:p.x+k*(length*c-side*s),y:p.y+k*(-61-height+.669*(length*s+side*c))};
 }
 class Battle{
   constructor(event=()=>{}){
@@ -199,7 +217,7 @@ class Battle{
       if(dist(point,e)>e.size*.32)continue;
       w.caught.add(e.id);
       e.stun=Math.max(e.stun,e.kind===5?.35:.85);
-      this.shock(e,60+this.wave*18);
+      this.shock(e,60+this.wave*18,point);
       this.emit('zap',e);
     }
   }
@@ -220,6 +238,7 @@ class Battle{
     const base=beasts[kind], hp=Math.round(base.hp*mult);
     this.enemies.push({...base,kind,hp,max:hp,id:this.uid++,s:0,
       route:road,frozen:0,exposed:0,ember:0,shatterCD:0,freezeCD:0,stun:0,slow:0,wet:0,poison:0,venom:0,flash:0,push:0,...road[0]});
+    if(kind===5)this.emit('boss',this.enemies.at(-1));
   }
   get cooldown(){return this.boons.has(4)?14:26}
   surge(){
@@ -229,13 +248,19 @@ class Battle{
     if(!this.tide.high||this.tide.left<surgeLock)this.setTide(true,surgeLock);
     for(let e of this.enemies){
       e.wet=6;e.push=.7;e.back=Math.min(e.s,(this.boons.has(4)?570:285)*(e.kind===5?.55:1));
-      this.damage(e,Math.ceil(e.max*(e.kind===5?.05:.18)));
+      this.damage(e,Math.ceil(e.max*(e.kind===5?.05:.18)),'wave');
     }
     this.emit('wave');return true;
   }
-  damage(e,n){
+  damage(e,n,source,from){
     if(e.hp<=0)return;
-    e.hp-=n*(e.exposed?1.2:1);e.flash=.105;
+    const before=e.hp;
+    e.hp-=n*(e.exposed?1.2:1);
+    // Environmental damage is continuous. Only discrete strikes impart a kick.
+    if(source){
+      e.flash=.08;
+      this.emit('hit',e,before-Math.max(0,e.hp),{source,from});
+    }
     if(e.hp<=0){
       this.gold+=e.pay;this.kills++;this.emit('kill',e);
     }
@@ -247,7 +272,7 @@ class Battle{
   immobilize(e,status,seconds){
     e[status]=Math.max(e[status],seconds*(e.kind===5 ? .5 : 1));
   }
-  shock(e,dmg){
+  shock(e,dmg,from){
     if(e.wet){
       dmg*=2;this.react(e,'conduct');
     }
@@ -259,7 +284,7 @@ class Battle{
       e.ember=0;this.immobilize(e,'stun',.5);
       dmg*=1.3;this.react(e,'overload');
     }
-    this.damage(e,dmg);
+    this.damage(e,dmg,'shock',from);
   }
   freezePulse(t,p,st,targets){
     const deep=st.key==='glacier'&&t.attacks%3===0;
@@ -271,11 +296,11 @@ class Battle{
       }
       if(deep)this.immobilize(e,'frozen',1.3);
       if(st.key==='tide')e.wet=Math.max(e.wet,3);
-      this.damage(e,st.dmg);
+      this.damage(e,st.dmg,'ice',p);
     }
     if(st.key==='hail'){
       for(const e of targets.filter(e=>e.hp>0).slice(0,3)){
-        this.damage(e,st.dmg);
+        this.damage(e,st.dmg,'ice',p);
         this.emit('hail',e);
       }
     }
@@ -294,7 +319,7 @@ class Battle{
       seen.add(v);points.push({x:v.x,y:v.y-v.size*.36});
       if(st.key==='hammer')this.immobilize(v,'stun',.45);
       const factor=focus?1+t.charge*.25:Math.pow(long ? .95 : .86,k);
-      this.shock(v,st.dmg*factor);
+      this.shock(v,st.dmg*factor,points[k]);
       let near=boost?231:165,next=null;
       for(const e of this.enemies){
         if(e.hp<=0||seen.has(e))continue;
@@ -307,19 +332,37 @@ class Battle{
   }
   fire(t,p,st,targets){
     const {type,level}=t,target=targets[0];
-    t.cd=st.delay;t.recoil=.16;t.dir=target.x>p.x?1:-1;t.attacks++;
-    const from={x:p.x+([32,0,35,0][type])*t.dir,y:p.y-[61,69,45,77][type]};
-    this.emit('fire',from,type);
-    if(type===1)return this.freezePulse(t,p,st,targets);
-    if(type===3)return this.chain(t,from,st,target);
+    t.cd=st.delay;t.attacks++;
+    t.bearing=bearingTo(p,target);
+    if(type===1||type===3){
+      const from=muzzle(t,p);
+      t.recoil=.23;
+      this.emit('fire',from,type,{key:st.key});
+      if(type===1)return this.freezePulse(t,p,st,targets);
+      return this.chain(t,from,st,target);
+    }
     const salvo=st.key==='salvo',multi=st.key==='volley';
     const count=salvo?3:multi?Math.min(3,targets.length):1;
     for(let j=0;j<count;j++){
       const aim=targets[j%targets.length];
       const duration=Math.max(.1,dist(p,aim)/(type?1300:810));
-      this.shots.push({from:{x:from.x,y:from.y+(j-1)*(count>1?8:0)},type,dmg:st.dmg,
-        key:st.key,target:aim,level,duration,time:salvo?-j*.09:0});
+      const shot={type,dmg:st.dmg,key:st.key,target:aim,level,duration,
+        time:salvo?-j*.09:0,port:j,tower:t,origin:{...p}};
+      if(!shot.time)this.launchShot(shot,p);
+      this.shots.push(shot);
     }
+  }
+  launchShot(s,p){
+    const t=s.tower;
+    if(!p){
+      // A delayed barrel can have changed positions on the raft or via a swap.
+      p=this.pads[this.slots.indexOf(t)]||s.origin;
+      t.bearing=bearingTo(p,s.target);
+    }
+    s.from=muzzle(t,p,s.port);
+    t.recoil=s.key==='salvo'?.12:.23;
+    this.emit('fire',s.from,t.type,{key:s.key,angle:mountFrame(t)*Math.PI/16,port:s.port});
+    delete s.tower;delete s.origin;
   }
   pull(center){
     // Pull along the actual route so enemies never cut across a cliff or fork.
@@ -346,20 +389,20 @@ class Battle{
       if(e.hp<=0||dist(target,e)>=radius)continue;
       e.ember=2;
       if((e.slow||e.frozen)&&!e.shatterCD){
-        blasts.push({center:e,dmg:dmg*(e.frozen ? .75 : .4),radius:114});
+        blasts.push({center:e,dmg:dmg*(e.frozen ? .75 : .4),radius:114,source:'shatter'});
         e.shatterCD=1.2;
         this.react(e,'shatter');
       }
       if(e.poison){
         const venom=e.venom*(this.boons.has(2)?2:1);
-        blasts.push({center:e,dmg:venom*1.6,radius:120});
+        blasts.push({center:e,dmg:venom*1.6,radius:120,source:'ignite'});
         e.venom=e.poison=0;this.react(e,'ignite');
       }
-      this.damage(e,dmg*(e===target?1:.75)*(e.kind===2?.5:1));
+      this.damage(e,dmg*(e===target?1:.75)*(e.kind===2?.5:1),'cannon',e===target?s.from:target);
     }
     // Resolve secondary blasts once, after all primary hits. No recursive chains.
     for(const b of blasts)for(const e of this.enemies){
-      if(e.hp>0&&dist(b.center,e)<b.radius)this.damage(e,b.dmg);
+      if(e.hp>0&&dist(b.center,e)<b.radius)this.damage(e,b.dmg,b.source,b.center);
     }
     this.emit('impact',target,0,{radius,key});
   }
@@ -371,7 +414,7 @@ class Battle{
       if(e.hp<=0||(splash?dist(target,e)>108:e!==target))continue;
       e.venom=Math.min(e.venom+level*9*(splash?2:1),Math.max(e.venom,level*45));
       e.poison=2.4;
-      this.damage(e,dmg*(key==='hunter'&&e.hp<e.max*.35?2:1));
+      this.damage(e,dmg*(key==='hunter'&&e.hp<e.max*.35?2:1),'venom',s.from);
     }
     this.emit('impact',target,2,{radius:splash?108:0,key});
   }
@@ -418,17 +461,25 @@ class Battle{
     this.intercept(dt);
     this.shots=this.shots.filter(s=>{
       s.time+=dt;
+      if(!s.from&&s.time>=0)this.launchShot(s);
       if(s.time<s.duration)return true;
       this.impact(s);return false;
     });
     this.slots.forEach((t,i)=>{
       if(!t)return;
       t.recoil=Math.max(0,t.recoil-dt);t.cd-=dt;
-      if(t.cd>0)return;
+      const rotating=mountIndex(t)>=0;
+      if(t.cd>0&&!rotating)return;
       const st=this.stats(t),p=this.pads[i];
       const targets=this.enemies.filter(e=>e.hp>0&&dist(e,p)<st.range);
       targets.sort((a,b)=>st.key==='prism'?b.hp-a.hp:this.remaining(a)-this.remaining(b));
-      if(targets.length)this.fire(t,p,st,targets);
+      if(t.cd<=0&&targets.length)return this.fire(t,p,st,targets);
+      if(!rotating||t.recoil>.11)return;
+      // Track during reload, and pre-aim as the next target approaches.
+      const aim=targets[0]||this.enemies.find(e=>e.hp>0&&dist(e,p)<st.range+64);
+      if(!aim)return;
+      const delta=bearingTo(p,aim)-t.bearing,step=dt*(t.type===2?15:10);
+      t.bearing+=Math.max(-step,Math.min(step,Math.atan2(Math.sin(delta),Math.cos(delta))));
     });
     this.enemies=this.enemies.filter(e=>e.hp>0);
     if(!this.enemies.length&&this.spawn===order.length){
@@ -448,4 +499,4 @@ class Battle{
   }
 }
 
-if(typeof module!=='undefined')module.exports={Battle,branches,reactions,newTower,pads,road,waves,causeway,fork,bridgeEnd,onBridge,tidePeriod,surgeLock};
+if(typeof module!=='undefined')module.exports={Battle,mountFrame,muzzle,mountIndex,branches,reactions,newTower,pads,road,waves,causeway,fork,bridgeEnd,onBridge,tidePeriod,surgeLock};

@@ -38,6 +38,38 @@ function tone(hz,end,len,vol,wave='sine'){
   gain.gain.exponentialRampToValueAtTime(.0001,t+len);gain.connect(ac.destination);
   src.start();src.stop(t+len);
 }
+// Bound simultaneous transients when several towers hit the same target or
+// when a single display frame contains several accelerated simulation ticks.
+const lastSound={};
+function accent(id,gap,play){
+  if(!soundOn||!ac||ac.currentTime-(lastSound[id]??-1)<gap)return;
+  lastSound[id]=ac.currentTime;
+  play();
+}
+function fireSound(type,key){
+  accent('fire'+type,.055,()=>{
+    if(type===0){
+      tone(key==='salvo'?205:148,36,.23,.145);
+      tone(2300,105,.17,.22,'noise');
+    }else if(type===1){
+      tone(3900,1100,.27,.085,'noise');tone(1640,3380,.29,.028);
+    }else if(type===2){
+      tone(4300,470,.095,.09,'noise');tone(540,170,.065,.04,'triangle');
+    }else{
+      tone(7800,130,.29,.14,'noise');tone(950,65,.105,.041,'sawtooth');
+    }
+  });
+}
+function impactSound(type,key){
+  accent('impact'+type,.07,()=>{
+    if(type===0){
+      tone(key==='gravity'?84:123,32,.35,.175);
+      tone(1500,62,.31,.23,'noise');
+    }else{
+      tone(1700,190,.08,.095,'noise');tone(260,88,.1,.07,'triangle');
+    }
+  });
+}
 const click=()=>tone(580,310,.11,.1);
 function notify(msg,time=1900){
   clearTimeout(notification);
@@ -52,20 +84,29 @@ function lightning(points,key){
     bolt.push(q)
   }
   const color=key==='prism'?'#ff269b':key==='hammer'?'#ffbd17':'#ac46ff';
-  effect('light',points[0],.23,{points:key==='prism'?points:bolt,color});
+  effect('light',points[0],.23,{points:key==='prism'?points:bolt,color,ends:points.slice(1),prism:key==='prism'});
 }
 function onEvent(name,p,v,detail){
-  if(name==='reaction'){
+  if(name==='hit'){
+    hitFeedback(p,v,detail);
+  }else if(name==='boss'){
+    effect('shockwave',p,.63,{radius:161,color:'#60eaff'});
+    debris(p,'ice','#53ceff',17,152);punch(6);
+    tone(108,34,.71,.17,'triangle');tone(1100,88,.68,.3,'noise');
+  }else if(name==='reaction'){
     const r=reactions[v],area=v==='ignite'||v==='shatter';
-    if(area)effect('ring',p,.32,{radius:v==='ignite'?120:114,color:r.color});
-    particles(p,r.color,area?8:3,130);
+    if(area){
+      punch(4.7,.034);
+      accent(v,.15,()=>tone(v==='shatter'?7600:760,v==='shatter'?1600:60,.29,.18,'noise'));
+      if(!fx.some(f=>f.type==='shockwave'&&f.color===r.color&&f.time<.1&&dist(f,p)<90)){
+        effect('shockwave',p,.35,{radius:v==='ignite'?120:114,color:r.color});
+        debris(p,v==='shatter'?'ice':'acid',v==='shatter'?'#5deaff':'#e0ff27',13,114);
+      }
+    }else particles(p,r.color,3,130);
     // Nearby hits still count individually, while sharing a single floating caption.
-    if(fx.some(f=>f.type==='combo'&&f.str===r.name&&dist(f,p)<240))return;
-    const lane=fx.filter(f=>f.type==='combo'&&Math.abs(f.x-p.x)<120).length;
-    if(lane<3){
-      effect('combo',{x:p.x,y:p.y-p.size-27},.8,{str:r.name,color:r.color,lane});
-      tone(area?520:1140,area?120:1790,.18,.035);
-    }
+    if(fx.some(f=>f.type==='combo'&&f.str===r.name&&Math.hypot(f.baseX-p.x,f.baseY-p.y)<240))return;
+    caption('combo',p,{str:r.name,color:r.color,baseX:p.x,baseY:p.y});
+    accent('reaction',.11,()=>tone(area?520:1140,area?120:1790,.18,.035));
   }else if(name==='evolve'){
     particles(p,'#fff27e',32,205);
     effect('ring',p,.64,{radius:137,color:'#ffcc21'});
@@ -80,30 +121,53 @@ function onEvent(name,p,v,detail){
     effect('ring',p,.24,{color:'#3adaff',radius:62});
     tone(4500,80,.29,.19,'noise');
   }else if(name==='fire'){
-    if(v===0){tone(160,35,.27,.18);tone(900,80,.28,.26,'noise');particles(p,'#ffe249',10)}
-    if(v===1)tone(1600,3500,.32,.03);
-    if(v===2)tone(4300,400,.1,.09,'noise');
-    if(v===3)tone(5500,130,.29,.11,'noise');
+    const {key,angle,port}=detail;
+    if(key==='volley'&&port)return;
+    fireSound(v,key);
+    if(!reduced&&angle!=null&&key!=='plague'){
+      const color=key==='gravity'?'#bd5fff':v===0?'#ffaf18':'#acff12';
+      effect('muzzle',p,.135,{angle,color,r:v===2?15:key==='salvo'?22:30});
+    }
   }else if(name==='impact'){
-    particles(p,v?'#baff14':'#ffcb2f',v?5:15);
-    const color=detail.key==='gravity'?'#9945ff':v?'#baff14':'#ff8c15';
-    if(detail.radius)effect('ring',p,.28,{color,radius:detail.radius});
-    if(detail.key==='gravity')effect('vortex',p,.48);
-  }else if(name==='ice')effect('ring',p,.52,{color:detail==='tide'?'#0aa4ff':'#73f9ff',radius:v});
-  else if(name==='electric')lightning(p,v);
-  else if(name==='kill'){
-    particles(p,'#ffdd2d',10);
-    effect('label',{x:p.x,y:p.y-25},.79,{str:'+'+p.pay,color:'#ffec5c'});
-    tone(800,1430,.13,.045);
+    const {key,radius}=detail;
+    impactSound(v,key);
+    if(v===0)explosion(p,key,radius);
+    else{
+      if(radius)effect('shockwave',p,.29,{radius,color:'#9dfc20'});
+      debris(p,'acid','#acff16',radius?14:5,radius||47);
+    }
+  }else if(name==='ice'){
+    effect('ring',p,.52,{color:detail==='tide'?'#0aa4ff':'#73f9ff',radius:v});
+    debris(p,'ice','#5ae9ff',16,v);
+  }else if(name==='electric'){
+    lightning(p,v);
+    if(v==='hammer'||v==='prism')punch(2.3);
+  }else if(name==='kill'){
+    const boss=p.kind===5;
+    if(!reduced)effect('fall',{x:p.x,y:p.y-p.size*.43},boss?.91:.45,
+      {kind:p.kind,w:p.size,sign:p.id%2?1:-1});
+    const loot=!boss&&fx.find(f=>f.type==='loot'&&!f.boss&&f.time<.12&&
+      Math.hypot(f.x-p.x,f.y-p.y+p.size*.39)<90);
+    if(loot)loot.pay+=p.pay;
+    else effect('loot',{x:p.x,y:p.y-p.size*.39},boss?1.18:.74,{pay:p.pay,boss});
+    if(boss){
+      punch(8,.055);
+      if(!reduced&&speed===1)slowTime=.62;
+      effect('shockwave',p,.68,{radius:223,color:'#ffd348'});
+      particles(p,'#ffde54',54,310);
+      tone(152,26,.7,.23);tone(3400,58,.74,.36,'noise');
+    }
+    accent('coin',.09,()=>tone(800,1430,.13,.045));
   }else if(name==='leak'){
-    shake=13;tone(230,42,.57,.18,'triangle');
+    punch(7);tone(230,42,.57,.18,'triangle');
     effect('label',{x:1550,y:322},1,{str:'-'+p.loss,color:'#ff6c4e'});
   }else if(name==='tide'){
     tone(p?310:1600,p?2100:220,.7,.29,'noise');
     if(game.wave===1&&!drag&&buy===null&&selected===null)
       notify(p?'涨潮封桥！新到路口的敌人绕山通行':'退潮开桥！敌人将从石桥抄近路',1500);
   }else if(name==='wave'){
-    effect('surge',{x:0,y:0},.9);shake=8;tone(290,5600,.74,.6,'noise');tone(136,46,.67,.19);
+    if(!reduced)effect('surge',{x:0,y:0},.9);
+    punch(5);tone(290,5600,.74,.6,'noise');tone(136,46,.67,.19);
     notify('怒潮封桥！潮湿敌人受到双倍雷伤',1450);
   }else if(name==='build'||name==='sell'){
     particles(p,'#ffe232',24,165);effect('ring',p,.5,{color:'#ffe75b',radius:97});tone(310,990,.24,.105);
@@ -116,7 +180,12 @@ function onEvent(name,p,v,detail){
     if(game.state==='pick')show('pick');
     else notify('第 '+(game.wave-1)+' 波守住了！  奖励 '+p+' 金币',2400);
   }else if(name==='end'){
-    clearSelection();show(game.state);tone(370,game.life?1390:55,.68,.13);
+    clearSelection();show(game.state);
+    if(!reduced&&game.state==='won'){
+      finale=fx.some(f=>f.type==='fall'&&f.kind===5)?1.22:.58;
+      $('overlay').hidden=true;
+    }
+    tone(370,game.life?1390:55,.68,.13);
   }else if(name==='gift')notify('已获得 · '+gifts[p].name);
 }
 function clearSelection(){
@@ -175,6 +244,7 @@ function launch(){
   clearSelection();game.start();sync();
 }
 function faster(){
+  slowTime=stopTime=0;
   speed=speed===1?2:speed===2?3:1;
   $('speed').querySelector('span').textContent=speed+'×';click();
 }
@@ -198,6 +268,12 @@ function tideText(){
   return Math.ceil(t.left)+' 秒后'+(t.high?'退潮':'涨潮');
 }
 function sync(){
+  const boss=game.enemies.find(e=>e.kind===5&&e.hp>0);
+  $('boss').hidden=!boss;
+  if(boss){
+    $('boss').querySelector('i').style.width=boss.hp/boss.max*100+'%';
+    $('boss').querySelector('span').textContent=Math.ceil(boss.hp)+' / '+boss.max;
+  }
   const t=game.tide;
   $('forecast').classList.toggle('high',t.high);
   $('forecast').classList.toggle('soon',game.state==='fight'&&t.left<=2);
@@ -212,7 +288,7 @@ function sync(){
   Array.from($('segments').children).forEach((el,i)=>el.classList.toggle('done',i<game.wave));
   Array.from($('deck').children).forEach((el,i)=>el.classList.toggle('poor',game.gold<towers[i].cost));
   const active=game.state==='fight';
-  $('launch').hidden=active;$('progress').hidden=!active;
+  $('launch').hidden=game.state!=='ready';$('progress').hidden=!active;
   $('launch').querySelector('span').textContent=game.wave===1?'开始战斗':'下一波';
   if(active){
     $('cable').textContent=game.wireCD?'电索冷却 '+Math.ceil(game.wireCD)+' 秒':'拖塔换防 · 电索就绪';
@@ -227,7 +303,7 @@ function sync(){
 }
 function reset(){
   clearSelection();speed=1;$('speed').querySelector('span').textContent='1×';
-  game=new Battle(onEvent);fx=[];shake=0;show('');sync();
+  game=new Battle(onEvent);fx=[];resetCamera();finale=acc=0;show('');sync();
 }
 function familyCards(type,upgrading){
   const t=upgrading?game.slots[selected]:newTower(type);
@@ -288,6 +364,7 @@ function show(which){
   else if(which.startsWith('book'))html=fieldGuide();
   else if(which==='settings'){
     html=title('潮汐防线')+toggle('music','背景音乐',musicOn)+toggle('sfx','战斗音效',soundOn)+
+    toggle('numbers','伤害数字',numbers)+toggle('reduced','减少动态效果',reduced)+
     row(btn('guide','玩法指南'),btn('intel','波次情报'),btn('restart','重新开始','red'));
   }else if(which==='pause'){
     html=title('已暂停')+'第 '+game.wave+' 波　·　已击败 '+game.kills+' 名敌人'+
@@ -347,6 +424,12 @@ $('dialog').onclick=e=>{
   if(!val)return;
   if(val==='music')musicOn=!musicOn;
   if(val==='sfx')soundOn=!soundOn;
+  if(val==='numbers')numbers=!numbers;
+  if(val==='reduced'){
+    reduced=!reduced;
+    resetCamera();
+    if(reduced)fx=fx.filter(f=>!['fall','surge','loot'].includes(f.type));
+  }
   click();
   if(val.startsWith('branch')){
     if(modal==='evolve'&&game.upgrade(selected,Number(val.slice(6)))){
@@ -357,7 +440,7 @@ $('dialog').onclick=e=>{
   }
   if(val==='reset')reset();
   else if(val.startsWith('gift')){game.choose(+val.slice(4));show('')}
-  else show(val==='close'?'':val==='sfx'||val==='music'?'settings':val);
+  else show(val==='close'?'':['sfx','music','numbers','reduced'].includes(val)?'settings':val);
 };
 function dismiss(){
   if(!['pick','won','lost'].includes(modal))show('');
@@ -464,17 +547,27 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden&&game.state==='fight'&&!modal)show('pause');
   audioStatus();
 });
-let last=0,acc=0,hudTime=0;
+let last=0,acc=0,hudTime=0,finale=0;
 function frame(time){
   const dt=Math.min(.1,(time-last)/1000);
   last=time;
-  if(!modal){
+  if(!modal||finale>0){
+    // Keep the fixed 60 Hz simulation. Only brief heavy hits at normal speed
+    // trim wall-clock time. Pause holds every timer, including the camera.
+    const hold=Math.min(dt,stopTime);
+    stopTime-=hold;
+    const elapsed=(dt-hold)*(slowTime>0?.37:1);
+    slowTime=Math.max(0,slowTime-dt);
     if(game.state==='fight'){
-      acc+=dt*speed;
-      while(acc>=1/60){game.tick(1/60);acc-=1/60}
+      acc+=elapsed*speed;
+      while(acc>=1/60&&game.state==='fight'){game.tick(1/60);acc-=1/60}
       if(time-hudTime>85||game.state!=='fight'){sync();hudTime=time}
     }
-    render(dt);
+    render(elapsed);
+    if(finale>0){
+      finale=Math.max(0,finale-dt);
+      if(!finale)$('overlay').hidden=false;
+    }
   }
   requestAnimationFrame(frame);
 }

@@ -49,6 +49,10 @@
    <button id="settings" aria-label="设置" title="设置和玩法"><svg viewBox="0 0 40 40"><path fill-rule="evenodd" d="M16 1H24L25 6 29 8 34 6 38 13 34 17 34 23 38 27 34 34 29 32 25 34 24 39H16L15 34 11 32 6 34 2 27 6 23 6 17 2 13 6 6 11 8 15 6ZM20 12A8 8 0 1 0 20 28 8 8 0 1 0 20 12Z"/></svg></button>
   </nav>
  </header>
+ <div id="boss" hidden>
+   <img src="assets/e5.webp" alt=""><b>深海霸主</b>
+   <div><i></i><span></span></div>
+ </div>
  <div id="actions">
   <button id="tide" aria-label="怒潮击退" title="怒潮击退 (Q)">
    <span class="orb"><img src="assets/i2.webp" alt=""><i id="cooldown"></i></span>
@@ -69,6 +73,7 @@
 <audio id="music" src="assets/theme.mp3" loop preload="none"></audio>
 <script src="battle.js"></script>
 <script src="view.js"></script>
+<script src="motion.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

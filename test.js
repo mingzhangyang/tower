@@ -1,7 +1,7 @@
 // Run with node --test test.js. The tests advance the same 60 Hz simulation as the game.
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {Battle,branches,reactions,newTower,waves,road,causeway,fork,bridgeEnd,onBridge,tidePeriod,surgeLock}=require('./battle');
+const {Battle,mountFrame,muzzle,mountIndex,branches,reactions,newTower,waves,road,causeway,fork,bridgeEnd,onBridge,tidePeriod,surgeLock}=require('./battle');
 function finishWave(game,skill=false){
   game.start();
   for(let i=0;i<60*120&&game.state==='fight';i++){
@@ -307,4 +307,65 @@ test('storm gift improves the non-bouncing prism instead of adding jumps',()=>{
   const {g,t,st}=fixture(3,1);
   g.boons.add(3);
   assert.ok(Math.abs(g.stats(t).dmg-st.dmg*1.25)<1);
+});
+
+test('all gun and bow atlases use the same projected angle for the shot and the weapon',()=>{
+  const frames=new Set(),atlases=new Set();
+  for(const type of [0,2])for(const branch of [null,0,1,2]){
+    const {g,t,fire,enemies:[e]}=fixture(type,branch);
+    const p=g.pads[1];
+    if(type===2&&branch===2){assert.equal(mountIndex(t),-1);continue}
+    atlases.add(mountIndex(t));
+    for(let i=-16;i<16;i++){
+      const a=i*Math.PI/16,dx=Math.cos(a),dy=Math.sin(a);
+      e.x=p.x+130*dx;e.y=p.y+130*.76*dy;
+      fire();
+      const frame=mountFrame(t),s=g.shots.shift();
+      assert.equal(frame,(i+32)%32);frames.add(frame);
+      assert.deepEqual(s.from,muzzle(t,p));
+      if(Math.abs(dx)>.4)assert.equal(Math.sign(s.from.x-p.x),Math.sign(dx));
+      g.shots=[];
+    }
+  }
+  assert.equal(frames.size,32);assert.equal(atlases.size,7);
+});
+test('salvo muzzle flashes follow the three releases even after moving the tower',()=>{
+  const {g,t,fire}=fixture(0,1,3),events=[];
+  g.emit=(name,p,type,data)=>{if(name==='fire')events.push({p,port:data.port,clock:g.clock})};
+  g.start();g.timer=10;fire();
+  assert.equal(events.length,1);
+  assert.deepEqual(events[0].p,muzzle(t,g.pads[1],0));
+  g.move(1,2);
+  advance(g,5);
+  assert.equal(events.length,1);
+  advance(g,1);
+  assert.deepEqual(events[1].p,muzzle(t,g.pads[2],1));
+  advance(g,5);
+  assert.deepEqual(events[2].p,muzzle(t,g.pads[2],2));
+  assert.deepEqual(events.map(e=>e.port),[0,1,2]);
+  assert.deepEqual(events.map(e=>Math.round(e.clock*60)),[0,6,11]);
+});
+test('direct hits report actual HP lost, including vulnerability and overkill, exactly once',()=>{
+  const g=new Battle(),events=[];
+  g.emit=(name,p,amount,detail)=>events.push([name,amount,detail?.source]);
+  g.spawnEnemy(0,1);
+  const e=g.enemies[0];
+  e.exposed=1;
+  g.shock(e,50);g.shock(e,100);g.shock(e,100);
+  assert.deepEqual(events,[['hit',60,'shock'],['hit',32,'shock'],['kill',undefined,undefined]]);
+  assert.equal(g.kills,1);
+});
+test('poison and lava continue doing damage without retriggering an impact each tick',()=>{
+  const {g,enemies:[e],fire,resolve}=fixture(2);
+  const events=[];
+  g.emit=name=>events.push(name);
+  fire();resolve();
+  assert.ok(e.flash);
+  const before=e.hp;
+  g.sell(1);g.start();g.timer=10;
+  g.pools.push({x:e.x,y:e.y,radius:100,dps:21,left:2});
+  advance(g,30);
+  assert.equal(e.flash,0);
+  assert.ok(Math.abs(e.hp-before+15)<1e-6);
+  assert.equal(events.filter(name=>name==='hit').length,1);
 });

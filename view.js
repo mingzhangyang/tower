@@ -4,7 +4,7 @@ const sprites={};
 const artURL=id=>window.inlineArt?.[id] || 'assets/'+id+'.webp';
 function loadArt(){
   const variants=branches.flatMap((row,type)=>row.map((_,branch)=>towerIcon({type,branch})));
-  return Promise.all([...variants,'isle','inlet',...Array.from({length:6},(_,i)=>'e'+i),'t0','t1','t2','t3','i0','i1','i2','i3'].map(id=>{
+  return Promise.all([...variants,'bases',...Array.from({length:7},(_,i)=>'mount'+i),'isle','inlet',...Array.from({length:6},(_,i)=>'e'+i),'t0','t1','t2','t3','i0','i1','i2','i3'].map(id=>{
     const img=sprites[id]=new Image();
     img.src=artURL(id);return img.decode();
   }));
@@ -34,11 +34,12 @@ function pointer(e){
   return {x:836+(rotated?dy:dx)/fit,y:((rotated?-dx:dy)/fit+frameH/2-oy)/ys};
 }
 const tau=Math.PI*2,rand=Math.random;
-let now=0,fx=[],shake=0;
+let now=0,fx=[];
 function effect(type,p,ttl,data={}){
   fx.push({type,x:p.x,y:p.y,ttl,time:0,...data});
 }
 function particles(p,color,n,power=110){
+  if(reduced)n=Math.ceil(n*.25);
   for(let i=0;i<n;i++){
     let a=rand()*tau,k=power*(.35+rand());
     effect('spark',p,rand()*.4+.25,{color,vx:k*Math.cos(a),vy:k*Math.sin(a)-60,size:3+rand()*6});
@@ -256,24 +257,16 @@ function rangeAt(p,r){
 }
 function turret(p,t,ghost=false){
   const type=t.type,boost=1+(t.level-1)*.085;
-  const w=[109,98,107,101][type]*boost,h=[108,122,112,125][type]*boost;
+  const h=[108,122,112,125][type]*boost;
   ctx.save();ctx.translate(p.x,p.y);
   if(ghost)ctx.globalAlpha=.68;
   ellipse(4,4,48,27,'#381d1355');
   ellipse(0,4,42,21,'#230d0866');
-  if(type===1||type===3)glow(0,-57,68+Math.sin(now*3)*8,type===1?'#34faffbb':'#c476ffad');
-  ctx.scale(t.dir,1);
-  if(t.recoil>0){const k=Math.sin(t.recoil*Math.PI/.16);ctx.translate(-6*k,3*k);ctx.scale(1,.99-.05*k)}
-  if(t.branch!=null)glow(0,-53,74,towers[type].color+'94');
-  imageAt(towerIcon(t),0,19,t.branch!=null?134:w,t.branch!=null?139:h);
+  drawWeapon(t,p);
   if(t.branch==null&&t.level===2&&game.gold>=game.stats(t).price&&game.state==='ready'){
     const y=-h+10+4*Math.sin(now*4);
     const up=[{x:-10,y},{x:0,y:y-8},{x:10,y}];
     line(up,'#66340b',12);line(up,'#ffe76b',7);
-  }
-  if(type===1||type===3){
-    let r=6*Math.sin(now*4+p.x);
-    if(r>0)star(12,-70,r,'#fff');
   }
   if(t.level>1){
     for(let k=0;k<t.level;k++){
@@ -285,15 +278,11 @@ function turret(p,t,ghost=false){
 }
 function enemy(e){
   let {x,y,size:w,kind}=e;
-  const phase=game.clock*e.speed*.16+e.id;
   ellipse(x,y,w*.39,w*.157,'#4a261b44');
   ellipse(x,y,w*.28,w*.1,'#4a261b4d');
   if(e.slow)ellipse(x,y,w*.47,w*.24,'#26baff66','#cdfaff',2.6);
   if(e.wet)ellipse(x,y,w*.5,w*.26,null,'#269eff',4);
-  ctx.save();ctx.translate(x,y+5-(kind===4?11+Math.sin(phase*.27)*7:Math.abs(Math.sin(phase))*5));
-  ctx.rotate(.08*Math.cos(phase));ctx.scale(1,1+.03*Math.sin(phase*2));
-  if(e.flash>.06)ctx.filter='brightness(1.65)';
-  imageAt('e'+kind,0,0,w);ctx.restore();
+  drawBody(e);
   if(game.tide.high&&onBridge(e)){
     const r=w*.43;
     ellipse(x,y,r,w*.105,'#00c8e4ae','#dbffff',3);
@@ -335,28 +324,12 @@ function enemy(e){
   let width=kind===5?114:47,top=y-w*(kind===0?.86:1)-10;
   ctx.fillStyle='#1c2436';ctx.beginPath();ctx.roundRect(x-width/2-2,top-2,width+4,11,4);ctx.fill();
   let pct=Math.max(0,e.hp/e.max);
-  ctx.fillStyle=pct>.5?'#84f137':pct>.25?'#ffcc29':'#ff4730';ctx.fillRect(x-width/2,top,width*pct,7);
-}
-function shot(s){
-  if(s.time<0)return;
-  const t=s.time/s.duration;
-  let x=s.from.x*(1-t)+s.target.x*t,y=s.from.y*(1-t)+(s.target.y-23)*t;
-  if(!s.type){
-    y-=Math.sin(t*Math.PI)*45;
-    const size=s.key==='salvo'?7:11,voidShot=s.key==='gravity';
-    const color=voidShot?'#c57eff':s.key==='lava'?'#ff6700':'#ffdf26';
-    glow(x,y,30,color);ellipse(x,y,size,size,s.key==='lava'?'#ff4906':'#211e35',color,3);
-    ellipse(x-3,y-3,3,3,'#fffdc2');
-  }else if(s.key==='plague'){
-    y-=Math.sin(t*Math.PI)*53;
-    glow(x,y,27,'#abff00');ellipse(x,y,11,12,'#83d300','#e1ff7f',3);
-    ellipse(x-4,y-5,3,3,'white');
-  }else{
-    let dx=s.target.x-s.from.x,dy=s.target.y-23-s.from.y,d=Math.hypot(dx,dy)||1;
-    line([{x,y},{x:x-32*dx/d,y:y-32*dy/d}],'#428200',8);
-    line([{x,y},{x:x-32*dx/d,y:y-32*dy/d}],'#d4ff22',4);
-    glow(x,y,16,'#a4ff16');
+  const hit=hits.get(e);
+  if(hit&&game.clock-hit.time<.38){
+    const trail=Math.min(1,(1-(game.clock-hit.time)/.38)*1.45);
+    ctx.fillStyle='#ffe3b3';ctx.fillRect(x-width/2,top,width*(pct+(hit.high/e.max-pct)*trail),7);
   }
+  ctx.fillStyle=pct>.5?'#84f137':pct>.25?'#ffcc29':'#ff4730';ctx.fillRect(x-width/2,top,width*pct,7);
 }
 function effectArt(f){
   const t=f.time/f.ttl,{x,y,color}=f;
@@ -371,9 +344,9 @@ function effectArt(f){
       for(let i=0;i<19;i++)star(x+Math.cos(i*2.31)*r,y+Math.sin(i*2.31)*r*squash,8,'white');
     }
   }else if(f.type==='light'){
-    ctx.shadowBlur=10;ctx.shadowColor=color;line(f.points,color,12);line(f.points,'#fff',5);
+    drawBolt(f,t);
   }else if(f.type==='combo'){
-    textAt(f.str,x,y-31*f.lane-34*t,26,color);
+    textAt(f.str,x,y-(reduced?0:24*t),26,color);
   }else if(f.type==='pull'){
     line([{x,y},f.to],'#af76ff',7);
   }else if(f.type==='hail'){
@@ -402,7 +375,7 @@ function effectArt(f){
       ellipse(edge+k*16,yy,14+k*4,17,'#d3fcffcc');
       star(edge+Math.cos(i*23)*55,yy-7,9,'#fff');
     }
-  }
+  }else drawImpact(f,t);
   ctx.restore();
 }
 function cable(a,b,preview){
@@ -434,7 +407,8 @@ function cable(a,b,preview){
 function render(dt){
   now+=dt;
   ctx.save();
-  if(shake>0){ctx.translate(shake*(rand()-.5),shake*(rand()-.5));shake=Math.max(0,shake-dt*40)}
+  camera();
+  shake=Math.max(0,shake-dt*35);
   scenery();
   drawInlet();
   drawRaft();
@@ -446,8 +420,13 @@ function render(dt){
   }
   for(const pool of game.pools){
     const {x,y,radius:r}=pool;
-    ctx.save();ctx.globalAlpha=Math.min(.76,pool.left);
-    ellipse(x,y,r,r*squash,'#db4216','#ff9c1d',3);
+    ctx.save();ctx.globalAlpha=Math.min(.52,pool.left);
+    ellipse(x,y,r,r*squash,'#cf3116','#ff9c1d',3);
+    for(let j=0;j<7;j++){
+      const a=j*2.4,b=a+.73,k=r*(.26+.09*j);
+      const path=[a,a+.32,b].map((v,i)=>({x:x+Math.cos(v)*k*(i===1?.7:1),y:y+Math.sin(v)*k*squash}));
+      line(path,'#ff6d01',9);line(path,'#ffdc3d',4);
+    }
     glow(x,y,r*.7,'#ffb820');
     for(let j=0;j<12;j++){
       const a=j*2.39,k=r*Math.sqrt(j/14),rise=(now*1.5+j*.27)%1;
@@ -468,7 +447,14 @@ function render(dt){
     turret(hover===null?drag.pos:game.pads[hover],drag.slot!=null?game.slots[drag.slot]:newTower(buy),true)
   }else if(buy!==null&&hover!==null&&!game.slots[hover])turret(game.pads[hover],newTower(buy),true);
   game.shots.forEach(shot);
-  fx=fx.filter(f=>(f.time+=dt)<f.ttl);
-  fx.forEach(effectArt);
+  const rate=game.state==='fight'?Math.sqrt(speed):1;
+  fx=fx.filter(f=>(f.time+=dt*rate)<f.ttl);
+  // Text stays legible above flashes and projectiles.
+  const labels=[];
+  for(const f of fx){
+    if(['label','combo','damage'].includes(f.type))labels.push(f);
+    else effectArt(f);
+  }
+  labels.forEach(effectArt);
   ctx.restore();
 }
