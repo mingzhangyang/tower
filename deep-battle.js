@@ -18,7 +18,100 @@ const DeepBattle=(()=>{
    }
    this.setup()
   }
-  setup(){}
+  setup(){
+   const r=this.r,c=this.chapter,n=r.node
+   const fork=this.stage.fork,head=this.stage.high.slice(0,fork)
+   const path=y=>head.concat(B.sampleRoad([[591,381],[720,y],[945,y+(c-1)*68],[1160,355],[1350,380+c*35],[1570,298]]))
+   this.stage={...this.stage,name:F.chapters[c],high:path(255+c*37),low:path(460+c*46)}
+   this.limit=r.trial?1:4
+   if(!r.waves){
+    const pick=s=>s[F.roll(r,'army',s.length)]
+    r.waves=Array.from({length:this.limit},(_,j)=>{
+     let s=''
+     for(let a=0;a<20+j*2;a++)s+=pick(['0001129D','DDDEFG01','HHHIJ012','99AB002F'][n.threat]+'001DHH2')
+     if(this.bad(10)||r.raid)s+='HHHI'
+     if(n.type===1||r.d>=6)s+='9AK'
+     if(n.type===2&&j===this.limit-1)s='00DHHL'+s.slice(5)
+     return [s,1.08,1+j*.38+c*.39+r.d*.05+n.type*.12+r.risk*.17]
+    })
+    if(this.item(20))r.life=Math.min(20,r.life+2)
+    if(this.bad(0))r.life=Math.max(1,r.life-(r.d>=7?2:1))
+    this.life=r.life
+   }
+   this.stage.waves=r.waves
+   if(r.trial)this.gold=2500
+  }
+  spawnEnemy(k,m){
+   super.spawnEnemy(k,m)
+   const e=this.enemies.at(-1),r=this.r
+   if(k===21){
+    e.name=F.bosses[this.chapter];e.speed=34;e.cd=2;e.turn=0;e.size=280
+    e.hp=e.max=Math.round((r.trial?5000:5200+this.chapter*2600)*(1+r.risk*.12+r.d*.035))
+    e.parts=this.chapter===1?Array(2).fill(e.hp*.14):[]
+    if(this.chapter===1)e.shield=e.max*.15
+   }else if(r.d>=2&&this.chance(23)){
+    if(this.chance(50))e.speed*=1.22
+    else e.shield=(e.shield||0)+e.hp*.25
+   }
+  }
+  get fog(){return !this.chapter&&!(this.lit>this.clock)&&(this.clock%16>10||this.mist>this.clock)}
+  environment(){
+   for(const e of this.enemies){
+    if(this.chapter===2&&e.kind!==21&&!e.warp&&e.s>e.route.length*.36){
+     e.s+=Math.floor(e.route.length*(this.reverse>this.clock?-.18:.16));e.warp=true;this.fx(10,e)
+    }
+    if(this.chapter===1&&e.lane===0&&this.tide.high){e.route=B.War.routes[5];e.lane=5}
+    if(this.fog&&e.lane==null)e.hidden=Math.abs(e.x-820-480*Math.sin(this.clock))<225
+    else if(e.lane==null)e.hidden=false
+   }
+  }
+  lord(e,dt){
+   e.age+=dt
+   const c=this.chapter,r=this.r
+   e.hidden=e.veil>this.clock&&!e.reveal&&!(this.lit>this.clock)
+   e.reveal=Math.max(0,e.reveal-dt)
+   const phase=c!==2?1:e.hp>e.max*.68?1:e.hp>e.max*.32?2:3
+   if(e.phase!==phase){e.phase=phase;this.emit('transform',e)}
+   if(e.frozen||e.stun||(e.cd-=dt)>0)return
+   e.turn++;e.cd=Math.max(2.4,6-phase-(this.bad(7)&&c===2?Math.min(1.5,e.age/16):0)-(r.d>=9?.6:0))
+   const summon=k=>{if(this.enemies.length<55)this.spawnEnemy(k,1+c*.3)}
+   const seal=t=>{const p=this.pads[F.roll(r,'boss',8)];p.sealed=t;this.emit('stormStrike',p)}
+   if(!c){
+    this.mist=this.clock+4;e.veil=this.clock+1.8
+    const route=B.War.routes[e.lane===1?0:1];e.lane=e.lane===1?0:1
+    e.s=e.s/e.route.length*route.length;e.route=route
+    for(let i=0;i<2;i++){this.child(e,13,false);this.enemies.at(-1).illusion=true}
+   }else if(c===1){
+    if(e.parts[0]){this.setTide(!this.tide.high,5);summon(13)}
+    if(e.parts[1])seal(3)
+   }else{
+    const skills=P.active(r)
+    if(r.rift&&!skills.includes(11))skills.push(11)
+    if(phase>1&&skills.length)this.absorb(e,skills[(e.turn-1)%skills.length])
+    else seal(1.6)
+    if(phase===3)summon(17)
+   }
+   if(r.d>=8||r.risk)summon(18)
+  }
+  absorb(e,i){
+   this.emit('absorb',e,i)
+   const spawn=k=>{if(this.enemies.length<50)this.spawnEnemy(k,1.1)}
+   const pad=()=>this.pads[F.roll(this.r,'boss',8)]
+   switch(i){
+    case 0:e.hp=Math.min(e.max,e.hp+e.max*.035);break
+    case 1:this.gold=Math.max(0,this.gold-45);break
+    case 2:e.veil=this.clock+2;break
+    case 3:spawn(0);spawn(11);break
+    case 4:for(const p of this.pads){p.sealed=.7;this.emit('stormStrike',p)}break
+    case 5:pad().sealed=3;pad().sealed=3;break
+    case 6:spawn(this.lastDead??9);break
+    case 7:e.cd=Math.max(2,e.cd-.6);break
+    case 8:this.setTide(!this.tide.high,2);break
+    case 9:for(const h of this.team)h.cd+=2;break
+    case 10:spawn(19);break
+    case 11:for(const v of this.enemies)if(v!==e)v.s=Math.min(v.route.length-1,v.s+75)
+   }
+  }
   item(i){return this.r.bag.includes(i)}
   pact(i){return P.has(this.r,i)}
   bad(i){return P.bad(this.r,i)}
@@ -87,6 +180,7 @@ const DeepBattle=(()=>{
    if(e.kind===21&&this.chapter===2)n*=1+Math.min(.45,(Object.keys(this.r.curses).length-P.active(this.r).length)*.09)
    super.damage(e,n,src,from)
    if(e.hp>0)return
+   if(e.kind!==21)this.lastDead=e.kind
    const bonus=(this.pact(1)?Math.round(.6*e.pay):0)+(this.item(19)?3:0)
    this.gold+=bonus;this.progress(1,e.pay+bonus);this.progress(0);this.r.kills++
    if(e.air)this.progress(10)

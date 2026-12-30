@@ -201,6 +201,7 @@ function makeWar(sample,dist,boss){
     return v;
   }
   function move(g,e,dt){
+    if(g.lord&&e.kind===21)return g.lord(e,dt)
     const k=e.kind;
     e.age+=dt;
     if(k===17&&e.route.length-e.s<320)e.low=3;

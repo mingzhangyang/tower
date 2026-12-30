@@ -37,3 +37,11 @@ for(let i=0;i<20;i++)for(let j=0;j<3;j++){
  assert(D.forge(r,12,'merge'));assert.equal(r.bag.length,2)
  assert(D.forge(r,1,'break'));assert(!D.forge(r,1,'break'));assert(D.forge(r,r.bag[0],'upgrade'))
 }
+for(let i=0;i<12;i++){
+ const r=fixture();r.path=Array(12).fill(0);r.node.type=2;P.sign(r,i)
+ const g=new Deep(r);g.spawnEnemy(21,1);let observed
+ g.emit=(name,e,n)=>{if(name==='absorb')observed=n}
+ const b=g.boss;b.hp=b.max*.6;b.cd=0;g.lord(b,.01)
+ assert.equal(b.phase,2);assert.equal(observed,i)
+ b.hp=b.max*.3;b.cd=0;g.lord(b,.01);assert.equal(b.phase,3)
+}
