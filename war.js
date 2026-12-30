@@ -29,6 +29,48 @@ function makeWar(sample,dist,boss){
       ['KHHIF2EJGHHH2K1GIJD',.62,2.6],['DHL0GHH2IJFDHK',.84,2.7]
     ]};
   const trial={map:'strait',wave:10,gold:720,towers:[[1,0,1],[2,5,0],[3,4,1],[4,3,1],[5,4],[7,2]]};
+  const leviathan={map:'strait',wave:10,gold:640,formation:['MGDDGGFDGG',1.18,1],towers:[[1,5,0],[2,5],[3,0],[4,2,1],[5,5],[7,0]]};
+  const ruins=[
+    {x:296,y:282,name:'潮钟',story:'守门人敲响铜钟，海兽停游',effect:'冰封 3 秒'},
+    {x:740,y:393,name:'星镜',story:'祭司借星光照出鳞甲裂隙',effect:'易伤 8 秒'},
+    {x:1240,y:387,name:'沉锚',story:'末代船长以断锚封港',effect:'击退 240'}
+  ];
+  function contact(e){return e.hp>0&&(e.kind===16||e.kind===22)}
+  function reveal(g,e,time){
+    // Preserve legacy refresh timings outside the switchable strait.
+    e.reveal=g.dive?Math.max(e.reveal,time):time;
+    e.hidden=false;
+  }
+  function ping(g){
+    if(!g.dive||g.state!=='fight'||g.dive.cooldown)return false;
+    const targets=g.enemies.filter(contact);
+    if(!targets.length)return false;
+    g.dive.cooldown=8;
+    for(const e of targets)reveal(g,e,4);
+    return true;
+  }
+  function explore(g,i){
+    const e=g.boss;
+    if(g.trial!==22||g.state!=='fight'||!g.dive.below||!e||!Number.isInteger(i)||!ruins[i]||g.dive.used.includes(i))return false;
+    g.dive.used.push(i);
+    reveal(g,e,5);
+    if(i===0)e.frozen=Math.max(e.frozen,3);
+    if(i===1)e.exposed=Math.max(e.exposed,8);
+    if(i===2){e.push=.7;e.back=Math.min(240,e.s)}
+    return true;
+  }
+  // The beast swims a twelve-second circuit, independent of the camera.
+  const layers=[
+    {name:'深水',z:-68,end:5,stealth:true},
+    {name:'浅水',z:-24,end:8,stealth:false},
+    {name:'海面',z:0,end:12,stealth:false}
+  ];
+  function layer(age){return layers.find(l=>age%12<l.end)}
+  function dive(e){
+    const depth=layer(e.age);
+    e.z=depth.z;
+    e.hidden=depth.stealth&&!e.reveal;
+  }
   const units=[
     ['海盗快艇',96,144,94,1,10,'涨潮冲刺 · 冰冻截停'],
     ['登陆运输舰',236,82,119,2,20,'抢滩前击沉阻止增援'],
@@ -38,7 +80,8 @@ function makeWar(sample,dist,boss){
     ['海盗热气球',223,72,102,2,18,'投弹封塔 · 毒弩狙击'],
     ['雷羽狮鹫',188,139,103,2,18,'俯冲时可被地炮击中'],
     ['机械飞艇',383,64,154,3,29,'破盾后坠落 · 集火导弹'],
-    ['天灾方舟',4050,47,355,20,240,'点选舰炮或推进器集火']
+    ['天灾方舟',4050,47,355,20,240,'点选舰炮或推进器集火'],
+    ['沉星巨兽',14500,65,230,20,240,'下潜探索遗迹 · 鱼雷可追踪深水']
   ].map(([name,hp,speed,size,loss,pay,desc],i)=>({name,hp,speed,size,loss,pay,desc,tip:desc,air:i>=4&&i<8}));
   const towers=[
     {name:'高射炮塔',cost:135,color:'#ffe04c',range:342,dmg:21,delay:.32,desc:'优先防空，无空军时扫射陆敌'},
@@ -63,6 +106,7 @@ function makeWar(sample,dist,boss){
     const path=index??(e.air?2+e.id%3:k===21||k===14||e.id%2===0?(g.tide.high?5:0):1);
     Object.assign(e,{lane:path,route:flightPath(g,path),...flightPath(g,path)[0],z:e.air?100:0,heading:0,age:0,
       reveal:0,hidden:false,low:0,cd:2.4,warn:0,aim:-1,phase:1,focus:0,side:0,landed:false,fire:0,parts:[]});
+    if(k===22)dive(e);
     if(k===14)e.unload=0;
     if(k===20||k===21){
       e.parts=Array(k===21?4:2).fill(e.max*(k===21?.09:.18));
@@ -70,7 +114,7 @@ function makeWar(sample,dist,boss){
     }
   }
   function hit(g,e,n,source){
-    if(source==='shock'){e.reveal=3;e.hidden=false}
+    if(source==='shock')reveal(g,e,3);
     if(e.kind===15&&!e.exposed&&!['pierce','shock','venom'].includes(source))n*=.54;
     if(e.parts.length&&source&&(e.kind===20||e.focus<2||e.phase===3)){
       const i=e.focus;
@@ -82,7 +126,7 @@ function makeWar(sample,dist,boss){
     return e.kind===21?n*(e.phase===3?1.35:.88):n;
   }
   function eligible(e,t,key,smith){
-    if(e.hidden&&t.type!==3&&key!=='sonar')return false;
+    if(e.hidden&&t.type!==3&&key!=='sonar'&&!(e.kind===22&&t.type===5&&key!=='mine'))return false;
     if(t.type===5)return sea(e)||(!e.air&&e.wet);
     if(t.type===4)return !sea(e);
     if(!e.air||smith||e.z<38)return true;
@@ -112,7 +156,7 @@ function makeWar(sample,dist,boss){
     if(key==='magnet'||key==='sonar'){
       g.emit('field',p,key,st.range);
       for(const v of targets){
-        if(key==='sonar'){v.reveal=4;v.hidden=false;v.exposed=3}
+        if(key==='sonar'){reveal(g,v,4);v.exposed=v.kind===22?Math.max(v.exposed,3):3}
         if(v.air)v.low=Math.max(v.low,3);
         g.shock(v,st.dmg,p);
       }
@@ -174,7 +218,7 @@ function makeWar(sample,dist,boss){
       if((f.repair-=dt)<=0){f.shield=100;f.repair=0}
       return;
     }
-    if(id===3)for(const e of g.enemies)if(dist(f,e)<540)e.reveal=2;
+    if(id===3)for(const e of g.enemies)if(dist(f,e)<540)e.reveal=g.dive?Math.max(e.reveal,2):2;
     if((f.cd-=dt)<=0){
       const e=g.enemies.filter(e=>e.hp>0&&!e.hidden&&(sea(e)||(id===2||g.flak)&&e.air)&&space(e,f)<575)
         .sort((a,b)=>g.remaining(a)-g.remaining(b))[0];
@@ -209,11 +253,13 @@ function makeWar(sample,dist,boss){
     if(sea(e)&&g.ice.some(p=>dist(p,e)<p.radius)){
       e.wet=Math.max(e.wet,2);e.slow=Math.max(e.slow,.5);
     }
+    if(k===22)dive(e);
     if(e.fire)g.damage(e,dt*12);
     if(e.hp<=0)return;
-    e.hidden=k===16&&!e.reveal&&e.age%6<3;
-    if(e.hidden)e.z=-20;
-    else if(k===16)e.z=0;
+    if(k===16){
+      e.hidden=!e.reveal&&e.age%6<3;
+      e.z=e.hidden?-20:0;
+    }
     if(k===21){
       const phase=e.hp>e.max*.7?1:e.hp>e.max*.35?2:3;
       if(e.phase!==phase){
@@ -303,6 +349,7 @@ function makeWar(sample,dist,boss){
     }
   }
   function pace(g,e){
+    if(e.kind===22)return e.hidden?1.5:1;
     if(e.unload>0)return 0;
     if(e.phase===3)return 1.25+.69*e.parts.slice(2).filter(Boolean).length;
     if(e.escort)return 1.16;
@@ -311,6 +358,6 @@ function makeWar(sample,dist,boss){
     if(e.kind===20&&!e.shield)return .55;
     return 1;
   }
-  return {stage,trial,units,towers,branches,routes,flightPath,init,hit,freeze,eligible,preference,compare,fire,rounds,patrol,move,pace,position,space,point,wind,landing,sea};
+  return {leviathan,ruins,reveal,contact,layer,ping,explore,stage,trial,units,towers,branches,routes,flightPath,init,hit,freeze,eligible,preference,compare,fire,rounds,patrol,move,pace,position,space,point,wind,landing,sea};
 }
 if(typeof module!=='undefined')module.exports=makeWar;

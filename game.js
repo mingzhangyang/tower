@@ -225,6 +225,7 @@ function onEvent(name,p,v,detail){
         '深渊第 '+game.wave+' 波　·　距'+beasts[boss].name+'来袭还有 '+(5-game.wave%5)+' 波';
     }
     if(game.ship)warnings[game.wave]=['','在浮台建鱼雷塔，拦截涨潮快艇','抢滩前击沉运输舰','雷击、转潮能迫使潜艇浮出','瀑布高地对空射程 +105','注意热气球投弹，及时换防','狮鹫俯冲时地炮可反击','飞艇破盾后自动坠落','点击炮塔切换攻击偏好','雷暴跨域连锁，声呐破潜','点选方舟部件集火 · 先舰炮后推进器'][game.wave];
+    if(game.trial===22)warnings[game.wave]='下潜点亮三座遗迹 · 每座可用一次，附带探测 5 秒';
     const wind=game.voyage.wind;
     notify(wind?'第 '+game.wave+' 波 · '+winds[wind].join(' · '):warnings[game.wave]||'第 '+game.wave+' 波来袭',2100);
   }else if(name==='clear'){
@@ -333,6 +334,7 @@ function tideText(){
 }
 function sync(){
   Sea.hud();
+  diveHUD();
   if(game.state==='ready')saveNow();
   fleetHUD();heroHUD();treasureHUD();depthHUD();
   const boss=game.boss;
@@ -473,7 +475,7 @@ function seaChart(){
   return '<h1>选择海域</h1><div class="islands">'+
     card('strait','海陆空 · 10 波')+card('expedition','分岔远征 · 勋章 '+medalCount()+' / 16')+card('abyss','无尽深渊 · 最高 '+journal.deepest+' 波')+card('isle','动态石桥 · 10 波 · 1 位首领')+card('caldera','双路喷泉 · 10 波 · 2 位首领')+
     '</div><div class="duelTitle">首领试炼 <span>单波挑战 · 补强预设阵容，首领逃脱即失败</span></div>'+
-    '<div class="duels">'+[21,12,8,5,6,7].map(trial).join('')+'</div>';
+    '<div class="duels">'+[22,21,12,8,5,6,7].map(trial).join('')+'</div>';
 }
 function finished(){return game.state==='won'||game.state==='lost'}
 function selectGame(map,trial=0){
@@ -486,6 +488,10 @@ function bossStatus(e){
   if(game.r&&game.chapter===2&&e.phase===3&&game.collapse)
     return game.reverse>game.clock?'世界崩塌 · 逆转已生效':'崩塌 '+Math.max(0,game.collapse-game.clock).toFixed(1)+' 秒 · 逆转门拦截'
   if(game.r)return game.chapter===2?['','深渊化身','吞噬契约','世界崩塌'][e.phase]:game.chapter?'点选手臂 · 打断增援与封塔':'英雄施法驱雾';
+  if(e.kind===22){
+    const depth=War.layer(e.age);
+    return depth.name+' '+Math.ceil(depth.end-e.age%12)+' 秒 · '+(e.hidden?'加速潜行 · 鱼雷追踪，雷击或声呐显形':e.reveal?'探测 '+e.reveal.toFixed(1)+' 秒':'已显形 · 集火');
+  }
   if(e.kind===21)return phaseNames[e.phase]+' · '+(e.phase===3?'点选推进器减速':(e.phase===1?'舰炮 ':'激光 ')+Math.max(0,e.warn>0?e.warn:e.cd).toFixed(1)+' 秒 · 点选部件');
   if(e.kind===12)return e.cast?'落雷 '+e.cast.left.toFixed(1)+' 秒 · 拖塔或依次点 Ⅰ 和 Ⅱ':e.stun?'龙王已眩晕':'电索冷却时也可引雷反击';
   if(e.kind===8)return e.cast?'跃迁 '+e.cast.left.toFixed(1)+' 秒 · 点星门派英雄，或用怒潮':e.stun?'海妖已被眩晕':'警惕星门跃迁';
@@ -520,7 +526,7 @@ function show(which){
   $('overlay').hidden=!which;
   // Keep keyboard focus out of battle controls while a modal pauses the clock.
   document.querySelector('header').inert=!!which;
-  $('forge').inert=$('actions').inert=$('manage').inert=!!which;
+  $('depthControls').inert=$('ruins').inert=$('forge').inert=$('actions').inert=$('manage').inert=!!which;
   audioStatus();
   if(!which)return;
   saveNow();
@@ -883,7 +889,7 @@ function frame(time){
 }
 // A direct link takes precedence over the most recently played slot.
 const entry=new URLSearchParams(location.search);
-const trialId=new Map([['whale',6],['crab',7],['captain',5],['abyss',8],['dragon',12],['ark',21]]).get(entry.get('trial'))||0;
+const trialId=new Map([['whale',6],['crab',7],['captain',5],['abyss',8],['dragon',12],['ark',21],['leviathan',22]]).get(entry.get('trial'))||0;
 readJournal();
 resize();
 loadSlot(trialId?'trial'+trialId:['strait','isle','caldera','abyss','expedition'].includes(entry.get('map'))?entry.get('map'):journal.last);

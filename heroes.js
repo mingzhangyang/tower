@@ -119,7 +119,7 @@ function makeHeroes(dist,bossKind){
           for(const e of foes.slice(0,(this.path===0?2:1)+(this.gear.path===1?1:0))){
             g.emit('blink',this,e);
             if(e.lane==null){this.x=e.x;this.y=e.y}
-            else {e.exposed=4;e.cd+=3;g.emit('landing',this,e)}
+            else {e.exposed=e.kind===22?Math.max(e.exposed,4):4;e.cd+=3;g.emit('landing',this,e)}
             const harm=bossKind(e.kind)?this.power*7:e.hp<=e.max*(this.gear.path===0?.45:.35)?e.hp:this.power*4;
             g.damage(e,harm,'hero',this);
             if(this.path===1&&e.hp<=0)this.recharge(8);

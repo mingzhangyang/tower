@@ -712,3 +712,13 @@ h1{font-size:44px;margin:0 0 15px;color:#ffdf65;text-shadow:0 4px 0 #7b3a16}
 .portOrders div{color:#d5f4ff;text-align:left}
 .short .portOrders{font-size:26px;gap:9px;padding-block:12px}
 .short .seaLanes{top:18%;bottom:21%}
+
+/* V16 · underwater controls share the battlefield coordinate system. */
+#depthControls{position:absolute;top:132px;left:33px;display:flex;gap:14px}
+#depthControls button{height:73px;min-width:158px;padding:0 16px;font-size:26px}
+#depthControls [aria-pressed=true],#ping:not(:disabled){background:linear-gradient(#09889d,#093753);border-color:#7dfbe8}
+#ping:disabled{color:#aec6d6;border-color:#567a9c}
+#ruins button{position:absolute;translate:-50% -50%;width:160px;height:85px;border:3px solid #ffdf92;border-radius:28px;background:linear-gradient(#137e88ed,#0b244eed);box-shadow:0 0 19px #25ffdb88;flex-direction:column;gap:3px;font-size:25px;color:#ffec9a}
+#ruins small{font-size:21px;color:#beffff}
+#ruins button:disabled{border-color:#78b8c2;box-shadow:none}
+#ruins button.spent{opacity:.55;pointer-events:none}

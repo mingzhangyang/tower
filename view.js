@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id);
 const canvas=$('map'),ctx=canvas.getContext('2d',{alpha:false});
 const sprites={};
-const artURL=id=>window.inlineArt?.[id] || 'assets/'+id+'.webp';
+const artURL=id=>window.inlineArt?.[id] || 'assets/'+id+(id==='e22'?'.svg':'.webp');
 function loadArt(){
   const variants=branches.flatMap((row,type)=>row.map((_,branch)=>towerIcon({type,branch})));
   return Promise.all([...bonds.map(d=>"bond"+d.id),...relics.map(r=>'r'+r.id),...roster.flatMap((_,i)=>['h'+i,'k'+i]),...variants,'lord0','lord1','lord2','realm0','realm1','realm2','pacts','bases',...Array.from({length:7},(_,i)=>'mount'+i),'strait','ship0','ship1','ship2','ship3','t4','t5','isle','caldera','abyss','storm','inlet',...Array.from({length:beasts.length},(_,i)=>'e'+i),'t0','t1','t2','t3','i0','i1','i2','i3'].map(id=>{
@@ -489,6 +489,7 @@ function render(dt){
   shake=Math.max(0,shake-dt*35);
   if(game.r)Sea.terrain();else scenery();
   if(game.r){}else if(game.ship)drawStrait();else if(game.stage.id==='isle')drawInlet();else if(game.stage===abyss)drawAbyss();else drawCaldera();
+  if(game.dive?.below)seabed();
   drawRaft();
   trail();
   const focus=drag?.active?hover:selected!==null?selected:hover;
@@ -520,7 +521,7 @@ function render(dt){
   if(drag?.active&&drag.slot!=null)cable(game.pads[drag.slot],hover===null?drag.pos:game.pads[hover],true);
   // Aircraft shadows belong below every deck and tower even at high z.
   for(const e of game.enemies)if(e.air)ellipse(e.x,e.y,e.size*.42,e.size*.14,'#111f425c');
-  let objects=game.enemies.map(e=>({y:e.z>36?e.y+900:bossKind(e.kind)?e.y+55:e.y,draw:()=>enemy(e)}));
+  let objects=game.enemies.map(e=>({y:e.z>36?e.y+900:bossKind(e.kind)?e.y+55:e.y,draw:()=>game.dive?layerEnemy(e):enemy(e)}));
   game.slots.forEach((t,i)=>{
     if(t)objects.push({y:game.pads[i].y,draw:()=>turret(game.pads[i],t,drag?.active&&drag.slot===i)});
   });

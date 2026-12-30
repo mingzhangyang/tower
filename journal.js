@@ -1,9 +1,9 @@
-const saveKey='tidewatch.v15.base';
+const saveKey='tidewatch.v16.base';
 let journal=Save.fresh(),pendingImport,storageOK=true,protectSave=false,lastSave=0;
 function readJournal(){
   let raw;
   // Migrate by copying forward. The previous build keeps its own backup.
-  try{raw=localStorage.getItem(saveKey)??localStorage.getItem('tidewatch.v14.base')??localStorage.getItem('tidewatch.v13.base')??localStorage.getItem('tidewatch.v12')??localStorage.getItem('tidewatch.v11')??localStorage.getItem('tidewatch.v10')??localStorage.getItem('tidewatch.v9')??localStorage.getItem('tidewatch.v8')??localStorage.getItem('tidewatch.v7')??localStorage.getItem('tidewatch.v6')}
+  try{raw=localStorage.getItem(saveKey)??localStorage.getItem('tidewatch.v15.base')??localStorage.getItem('tidewatch.v14.base')??localStorage.getItem('tidewatch.v13.base')??localStorage.getItem('tidewatch.v12')??localStorage.getItem('tidewatch.v11')??localStorage.getItem('tidewatch.v10')??localStorage.getItem('tidewatch.v9')??localStorage.getItem('tidewatch.v8')??localStorage.getItem('tidewatch.v7')??localStorage.getItem('tidewatch.v6')}
   catch{storageOK=false}
   if(raw){
     try{journal=Save.decode(raw)}
@@ -50,7 +50,7 @@ function journalPanel(btn,row){
   return '<h1>航海日志</h1><div class="records">'+campaigns+'</div>'+
     '<div class="logline">战役通关 ★　生命 ≥ 10 ★★　满血 ★★★　　<b>深渊纪录　'+journal.deepest+' 波 · '+journal.highScore+' 分</b></div>'+
     '<div class="logrow">'+roster.map((r,i)=>'<span><img src="'+artURL('h'+i)+'" alt="">熟练 '+journal.mastery[i]+' 波</span>').join('')+'</div>'+
-    '<div class="logline">首领试炼　'+[5,6,7,8,12,21].map(k=>(journal.wins.includes(k)?'✓ ':'○ ')+beasts[k].name).join('　')+'</div>'+
+    '<div class="logline">首领试炼　'+[5,6,7,8,12,21,22].map(k=>(journal.wins.includes(k)?'✓ ':'○ ')+beasts[k].name).join('　')+'</div>'+
     '<div class="logrow">'+giftsSeen+'</div><div class="logline" id="saveStatus">'+
     (storageOK?'已自动保存到此浏览器 · 切换海域保留各局进度':protectSave?'原存档无法读取，已保留原文件。请导入备份或导出新进度':'浏览器无法存储 · 关闭前请手动导出存档')+'</div>'+
     row(btn('medals','航线勋章'),btn('collection','遗物图鉴'),btn('export','导出存档'),btn('import','导入存档'),btn('maps','地图与试炼','gold'));
@@ -60,7 +60,7 @@ function fileAction(val){
     saveNow();
     const a=document.createElement('a');
     a.href=URL.createObjectURL(new Blob([JSON.stringify({...journal,forbidden:Sea.data()})],{type:'application/json'}));
-    a.download='Tidewatch-V15.json';a.click();
+    a.download='Tidewatch-V16.json';a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),5000);
   }else if(val==='import'){
     $('file').value='';$('file').click();
