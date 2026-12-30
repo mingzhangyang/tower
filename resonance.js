@@ -28,13 +28,16 @@ function makeResonance(dist,bossKind){
       }
       return 1;
     }
+    reaches(e){
+      return e.hp>0&&(!e.hidden||this.id===4)&&(!e.air||e.z<=[115,65,96,155,135,125][this.id]);
+    }
     cast(g){
       if(g.state!=='fight'||this.cd||this.energy<100||g.team.some(h=>h.down||h.jump))return false;
-      const target=g.enemies.filter(e=>e.hp>0).sort((a,b)=>g.remaining(a)-g.remaining(b))[0];
+      const target=g.enemies.filter(e=>this.reaches(e)).sort((a,b)=>g.remaining(a)-g.remaining(b))[0];
       if(!target)return false;
       this.energy=0;this.cd=24;
       const {x,y,s}=target;
-      this.field={x,y,s,high:target.route===g.stage.high,time:0,pulse:0};
+      this.field={x,y,s,...(target.lane!=null?{lane:target.lane,z:target.z}:{}),high:target.route===g.stage.high,time:0,pulse:0};
       for(const h of g.team){
         h.face=x>=h.x?1:-1;
         if(this.id===1)h.barrier=100;
@@ -53,7 +56,7 @@ function makeResonance(dist,bossKind){
       delete e.brand;
       g.emit('pulse',e,this.info);
       // Apply the brand before damage. Battle.damage ignores dead units.
-      for(const other of g.enemies)if(other.hp>0&&dist(e,other)<155){
+      for(const other of g.enemies)if(this.reaches(other)&&Math.hypot(dist(e,other),(e.z||0)-(other.z||0))<155){
         other.brand=true;other.ember=2;
         g.damage(other,64+12*Math.min(15,g.wave),'hero',e);
       }
@@ -66,7 +69,7 @@ function makeResonance(dist,bossKind){
       f.time+=dt;
       const id=this.id;
       if(f.time>=[2,6,2.5,5,3.2,6][id])return this.finish(g);
-      const live=g.enemies.filter(e=>e.hp>0);
+      const live=g.enemies.filter(e=>this.reaches(e));
       const around=(p,r)=>live.filter(e=>dist(p,e)<r);
       if(id===1){
         for(const e of around(f,160).filter(e=>!blocked.includes(e)&&!e.dash).slice(0,4))blocked.push(e);
@@ -79,7 +82,7 @@ function makeResonance(dist,bossKind){
       const hit=(e,k)=>g.damage(e,power*k,'hero',center);
       if(id===0){
         if(!n){
-          g.pull({...f,route:f.high?g.stage.high:g.stage.low},255);
+          g.pull({...f,route:f.lane!=null?live.find(e=>e.lane===f.lane)?.route:f.high?g.stage.high:g.stage.low},255);
           for(const e of around(f,220)){e.wet=4;g.immobilize(e,'stun',1)}
         }else for(const e of around(f,235)){
           e.back=Math.min(e.s,Math.max(e.push>0?e.back*e.push/.7:0,bossKind(e.kind)?68:190));
@@ -100,11 +103,11 @@ function makeResonance(dist,bossKind){
       }else if(id===4){
         live.sort((a,b)=>g.remaining(a)-g.remaining(b));
         center=live[Math.floor((live.length-1)*(n%3)/3)]||f;
-        f.x=center.x;f.y=center.y;
+        f.x=center.x;f.y=center.y;if(g.ship)f.z=center.z||0;
         for(const e of around(center,152)){e.wet=Math.max(4,e.wet);hit(e,.48)}
       }else{
         center=live.sort((a,b)=>a.hp-b.hp)[0]||f;
-        f.x=center.x;f.y=center.y;
+        f.x=center.x;f.y=center.y;if(g.ship)f.z=center.z||0;
         for(const e of around(center,175)){e.brand=true;e.ember=2}
         if(live.length)hit(center,bossKind(center.kind)?.52:1.1);
       }

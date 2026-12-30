@@ -1,12 +1,12 @@
 // Compact checkpoints. Routes, pad references, targets and firing towers
 // regain object identity on load. Particles and audio are intentionally transient.
 const Save=(()=>{
-  const sim=typeof module==='undefined'?{Battle,Resonance,Hero,beasts,branches,Voyage,winds,bossKind,Expedition,ports}:require('./battle');
+  const sim=typeof module==='undefined'?{War,Battle,Resonance,Hero,beasts,branches,Voyage,winds,bossKind,Expedition,ports}:require('./battle');
   const fleetAPI=typeof module==='undefined'?Fleet:require('./fleet');
-  const slots=['caldera','isle','trial5','trial6','trial7','abyss','trial8','expedition','trial12'];
+  const slots=['caldera','isle','trial5','trial6','trial7','abyss','trial8','expedition','trial12','strait','trial21'];
   const key=g=>g.expedition?'expedition':g.trial?'trial'+g.trial:g.stage.id;
-  const fresh=()=>({version:11,pairedWaves:0,lineup:[0,1],fleet:fleetAPI.fresh(),medals:Array(16).fill(0),furthest:0,deepest:0,highScore:0,discovered:[],visited:[],last:'expedition',runs:{},mastery:[0,0,0,0],gifts:[],wins:[],
-    records:{isle:{wave:0,life:0},caldera:{wave:0,life:0}},settings:null});
+  const fresh=()=>({version:12,pairedWaves:0,lineup:[0,1],fleet:fleetAPI.fresh(),medals:Array(16).fill(0),furthest:0,deepest:0,highScore:0,discovered:[],visited:[],last:'expedition',runs:{},mastery:[0,0,0,0],gifts:[],wins:[],
+    records:{strait:{wave:0,life:0},isle:{wave:0,life:0},caldera:{wave:0,life:0}},settings:null});
   const stars=life=>life===20?3:life>=10?2:life>0?1:0;
   function award(book,g){
     const completed=g.state==='won'?g.wave:g.wave-1;
@@ -34,7 +34,7 @@ const Save=(()=>{
     const w=g.wire;
     return JSON.parse(JSON.stringify({
       path:g.expedition?.path,depth:g.depth,voyage:g.voyage,map:g.stage.id,trial:g.trial,state:g.state,wave:g.wave,gold:g.gold,life:g.life,kills:g.kills,
-      fleetCD:g.fleetCD,clock:g.clock,uid:g.uid,spawn:g.spawn,timer:g.timer,skill:g.skill,wireCD:g.wireCD,
+      ship:g.ship,ice:g.ice,mines:g.mines,rounds:g.rounds,fleetCD:g.fleetCD,clock:g.clock,uid:g.uid,spawn:g.spawn,timer:g.timer,skill:g.skill,wireCD:g.wireCD,
       modified:g.modified,opened:[...g.opened],boons:[...g.boons],choices:g.state==='pick'?g.choices:null,
       reactions:g.reactions,tide:g.tide,hero:g.hero,mate:g.mate||undefined,duo:g.duo||undefined,second:g.mate?!!g.second:undefined,slots:g.slots,seals:g.pads.map(p=>p.sealed),
       pools:g.pools,wire:w&&{a:g.pads.indexOf(w.a),b:g.pads.indexOf(w.b),left:w.left,caught:[...w.caught]},
@@ -59,9 +59,10 @@ const Save=(()=>{
   const point=p=>fields(p,'x y');
   function tower(t){
     if(t===null)return null;
-    const type=int(t.type,3),level=int(t.level,3,1);
+    const type=int(t.type,5),level=int(t.level,3,1);
     const branch=level===3?int(t.branch,2):null;
     const result={type,level,branch,...fields(t,'attacks cd recoil bearing spent')};
+    if(t.priority!=null)result.priority=int(t.priority,5);
     if(t.lock!=null){result.lock=int(t.lock,4e7);result.charge=int(t.charge,4)}
     return result;
   }
@@ -98,7 +99,7 @@ const Save=(()=>{
     return v;
   }
   function restore(s,emit){
-    check(['caldera','isle','abyss'].includes(s.map)&&[0,5,6,7,8,12].includes(s.trial));
+    check(['caldera','isle','abyss','strait'].includes(s.map)&&[0,5,6,7,8,12,21].includes(s.trial));
     const g=new sim.Battle(emit,s.map,s.trial);
     check(g.stage.id===s.map&&(!s.trial||s.wave===g.wave));
     check(['fight','ready','pick'].includes(s.state));
@@ -120,6 +121,7 @@ const Save=(()=>{
     }
     if(g.depth){
       const d=s.depth;
+      if(d.sky){check(g.wave>=11);g.depth.sky=bool(d.sky)}
       g.depth.ranks=list(d.ranks,3,3).map(n=>int(n,10000));
       g.depth.cores=int(d.cores,Math.floor((g.wave-1)/5));
       g.depth.score=int(d.score,1e15);
@@ -130,6 +132,15 @@ const Save=(()=>{
     g.life=int(s.life,20,1);g.gold=int(s.gold,1e7);
     g.kills=int(s.kills,4e7);g.uid=int(s.uid,4e7);
     g.fleetCD=s.fleetCD===undefined?0:num(s.fleetCD,0,28);
+    if(g.ship){
+      g.ship={...fields(s.ship,'x y turn cd repair'),gun:int(s.ship.gun,2),shield:num(s.ship.shield,0,100)};
+    }
+    g.ice=list(s.ice??[],128).map(p=>fields(p,'x y radius left'));
+    g.mines=list(s.mines??[],256).map(m=>fields(m,'x y left dmg fuse'));
+    g.rounds=list(s.rounds??[],256).map(r=>{
+      check(['flak','torpedo','rain','missile','pierce','flame','frost','bolt','ghost'].includes(r.key));
+      return {...fields(r,'x y dmg left angle'),key:r.key,id:int(r.id,4e7)};
+    });
     g.modified=bool(s.modified);
     Object.assign(g,fields(s,'clock skill wireCD'));
     if(s.spawn!=null){
@@ -167,7 +178,7 @@ const Save=(()=>{
       duo.energy=num(d.energy,0,100);duo.budget=num(d.budget,0,18);duo.cd=num(d.cd,0,24);
       if(f){
         check(g.state==='fight'&&duo.cd>0);
-        duo.field={...point(f),s:num(f.s,0,10000),high:bool(f.high),time:num(f.time,0,6),pulse:int(f.pulse,10)};
+        duo.field={...(f.z!=null?{z:num(f.z)}:{}),...(f.lane!=null&&(g.ship||g.depth?.sky)?{lane:int(f.lane,5)}:{}),...point(f),s:num(f.s,0,10000),high:bool(f.high),time:num(f.time,0,6),pulse:int(f.pulse,10)};
       }
     }else check(!s.duo);
     if(g.duo?.id!==1||!g.duo.field)check(!g.team.some(h=>h.barrier));
@@ -179,13 +190,34 @@ const Save=(()=>{
     }
     g.pools=list(s.pools,128).map(p=>fields(p,'x y left dps radius'));
     const enemies=list(s.enemies,100).map(e=>{
-      const kind=int(e.kind,g.expedition||g.trial===12?12:s.map==='abyss'?11:7);
+      const kind=int(e.kind,g.ship?21:g.depth?.sky?20:g.expedition||g.trial===12?12:s.map==='abyss'?11:7);
       if(kind===12)check(s.map==='abyss'&&g.wave===10);
       check(['high','low'].includes(e.route));
-      const route=g.stage[e.route];
+      if(g.ship)check(kind<5||kind>=13);
+      if(g.depth?.sky)check(kind<=11||kind>=17);
+      const route=kind>=13?sim.War.flightPath(g,int(e.lane,5)):g.stage[e.route];
+      check(route);
       const unit={...sim.beasts[kind],kind,route,id:int(e.id,4e7),s:num(e.s,0,route.length+100),
         hp:num(e.hp,-1e12,1e14),max:num(e.max,1,1e14),
         ...fields(e,'x y frozen exposed ember shatterCD freezeCD stun slow wet poison venom flash push')};
+      if(kind>=13){
+        const n=kind===21?4:kind===20?2:0;
+        Object.assign(unit,fields(e,'z heading age reveal low cd warn fire'),{
+          lane:e.lane,hidden:bool(e.hidden),air:bool(e.air),aim:int(e.aim,7,-1),phase:int(e.phase,3,1),
+          side:int(e.side,1),focus:int(e.focus,Math.max(0,n-1),-1),landed:bool(e.landed),
+          parts:list(e.parts,n,n).map(v=>num(v,0,unit.max))});
+        if(unit.warn>0)check(unit.aim>=0);
+        check(unit.air===(kind===21?unit.phase>1:sim.beasts[kind].air));
+        check((kind>=17&&kind<=20?[2,3,4]:[0,1,5]).includes(e.lane));
+        check(kind===21||unit.phase===1);
+        check(!unit.hidden||kind===16);
+        if(kind===14){
+          unit.unload=num(e.unload,-1,1.1);
+          if(unit.unload>0)unit.berth=int(e.berth,1);
+        }
+        if(e.escort){check(kind===17);unit.escort=bool(e.escort)}
+        if(kind===20)unit.shield=num(e.shield,0,unit.max);
+      }
       if(e.brand){check(g.duo?.id===5&&g.duo.field);unit.brand=bool(e.brand)}
       if(e.back!=null||e.push>0)unit.back=num(e.back);
       if(kind===9)unit.shield=num(e.shield,0,Math.round(unit.max*.4));
@@ -233,8 +265,8 @@ const Save=(()=>{
   function decode(text){
     check(text.length<2e6);
     const raw=JSON.parse(text),b=fresh();
-    const allowed=raw.version>=9?slots:slots.slice(0,raw.version===8?7:5);
-    check([6,7,8,9,10,11].includes(raw.version)&&allowed.includes(raw.last));
+    const allowed=raw.version>=12?slots:raw.version>=9?slots.slice(0,9):slots.slice(0,raw.version===8?7:5);
+    check([6,7,8,9,10,11,12].includes(raw.version)&&allowed.includes(raw.last));
     if(raw.version>=9){
       b.medals=list(raw.medals,16,16).map(n=>int(n,3));
       b.furthest=int(raw.furthest,10);
@@ -248,14 +280,15 @@ const Save=(()=>{
     }
     b.last=raw.last;
     b.mastery=list(raw.mastery,4,4).map(n=>int(n,1e7));
-    b.wins=unique(raw.wins,raw.version>=9?5:4,raw.version>=9?12:raw.version===8?8:7);
+    b.wins=unique(raw.wins,raw.version>=12?6:raw.version>=9?5:4,raw.version>=12?21:raw.version>=9?12:raw.version===8?8:7);
     check(b.wins.every(sim.bossKind));
     b.gifts=list(raw.gifts,8).map(n=>int(n,7));
     if(raw.settings){
-      b.settings={};
+      b.settings={};if(raw.settings.low!=null)b.settings.low=bool(raw.settings.low);
       for(const k of ['musicOn','soundOn','numbers','reduced'])b.settings[k]=bool(raw.settings[k]);
     }
     for(const id of Object.keys(b.records)){
+      if(id==='strait'&&raw.version<12)continue;
       const r=raw.records[id];
       b.records[id]={wave:int(r.wave,10),life:int(r.life,20)};
     }
@@ -265,7 +298,7 @@ const Save=(()=>{
       check(allowed.includes(id)&&id===key(g));
       b.runs[id]=snapshot(g);
     }
-    if(raw.version===11){
+    if(raw.version>=11){
       b.lineup=unique(raw.lineup,2,3,1);
       b.pairedWaves=int(raw.pairedWaves??0,Math.floor(b.mastery.reduce((a,n)=>a+n,0)/2));
     }

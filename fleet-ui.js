@@ -36,6 +36,7 @@ function fleetPanel(view){
       action('vessel'+i,fleetImage(i)+label+'　Lv.'+f.levels[i]+(id===i?'　⚑':''),i===vessel?'chosen':'')).join('')+
       '</div><div class="displayShip">'+fleetImage(vessel)+'</div><div class="shipSpec"><h1>'+name+'　Lv.'+n+'</h1>'+
       '<b>'+skill+'　·　'+(game.tech(1,8)?24:28)+' 秒</b><div>'+desc(n)+'</div>'+
+      '<small>断潮群岛 · '+['赤焰重炮与灼烧','凛冬冻结航道','雷霆防空与导电','幽冥探潜与幻舰'][vessel]+'</small>'+
       '<small>'+(n<5?'下一级 · '+desc(n+1):'旗舰已完成全部改装')+'</small>'+
       '<div class="purchase">'+purchase(true,vessel)+'</div>'+
       action('equip',vessel===id?'已出战':'设为出战旗舰','blue',vessel===id)+'</div></div>';
@@ -93,7 +94,8 @@ function fleetEffects(targets,id){
     for(const p of [...game.team,{x:1550,y:322}]){
       effect('ring',p,.8,{color,radius:160});particles(p,color,28,180);
     }
-  }else for(const e of targets){
+  }else for(const unit of targets){
+    const e=unit.z?War.point(unit):unit;
     if(id===0)explosion(e,'',104);
     if(id===1)effect('shockwave',e,.62,{color,radius:115});
     if(id===3)lightning([{x:e.x-80,y:0},e]);

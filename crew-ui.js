@@ -89,10 +89,10 @@ function onHeroEvent(name,p,v,detail){
     if(name==='level'&&h.canSpec)notify('英雄已升至 2 级 · 点头像选择专精',2200);
     tone(290,name==='fallen'?84:1160,.26,.06,'triangle');
   }else if(name==='strike'){
-    effect('heroFx',{x:v.x,y:v.y-v.size*.38},.24,{name,color,from,id:h.id});
+    effect('heroFx',War.point(v),.24,{name,color,from,id:h.id});
     tone(h.id===1?1320:490,120,.13,.052,h.id===1?'sine':'noise');
   }else if(['anchor','forge','vortex','blink'].includes(name)){
-    const dest=name==='blink'?v:p;
+    const unit=name==='blink'?v:p,dest=unit.z?War.point(unit):unit;
     effect('heroFx',dest,.78,{name,from,id:h.id,color});
     effect('shockwave',dest,.55,{radius:name==='anchor'?v:name==='forge'?330:name==='vortex'?172:121,color});
     particles(dest,color,24,203);

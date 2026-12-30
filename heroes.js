@@ -78,7 +78,7 @@ function makeHeroes(dist,bossKind){
     }
     cast(g){
       if(this.cd||this.jump||this.down||g.state!=='fight')return false;
-      const foes=g.enemies.filter(e=>e.hp>0);
+      const foes=g.enemies.filter(e=>e.hp>0&&!e.hidden&&(!e.air||this.id===1||this.id===2||e.z<=(this.id===0?110:55)));
       if(!foes.length)return false;
       foes.sort((a,b)=>g.remaining(a)-g.remaining(b));
       const target=foes[0];
@@ -91,6 +91,8 @@ function makeHeroes(dist,bossKind){
           g.emit('anchor',target,radius,this);
           if(this.path===1)this.hp=Math.min(this.max,this.hp+this.max/2);
           for(const e of foes)if(dist(e,target)<radius){
+            if(e.air)e.low=3;
+            if(e.lane!=null)e.slow=3;
             g.immobilize(e,'stun',2);
             const pull=(this.path===0?235:115)*(bossKind(e.kind)?.35:1);
             e.back=Math.min(e.s,Math.max(pull,e.push>0?e.back*e.push/.7:0));
@@ -111,7 +113,8 @@ function makeHeroes(dist,bossKind){
           foes.sort((a,b)=>a.hp/a.max-b.hp/b.max);
           for(const e of foes.slice(0,this.path===0?2:1)){
             g.emit('blink',this,e);
-            this.x=e.x;this.y=e.y;
+            if(e.lane==null){this.x=e.x;this.y=e.y}
+            else {e.exposed=4;e.cd+=3;g.emit('landing',this,e)}
             const harm=bossKind(e.kind)?this.power*7:e.hp<=e.max*.35?e.hp:this.power*4;
             g.damage(e,harm,'hero',this);
             if(this.path===1&&e.hp<=0)this.recharge(8);
@@ -136,6 +139,7 @@ function makeHeroes(dist,bossKind){
       if((z.left-=dt)<0){this.zone=null;return}
       z.timer-=dt;
       for(const e of g.enemies)if(e.hp>0&&this.current(e)){
+        if(e.air)e.low=1;
         e.wet=Math.max(e.wet,2);
         if(z.timer>0)continue;
         if(this.path===0&&!e.freezeCD){
@@ -163,7 +167,7 @@ function makeHeroes(dist,bossKind){
         if(k===1){Object.assign(this,j.to);this.jump=null;g.emit('rally',this);g.voyage?.land(g,this)}
         return;
       }
-      const near=g.enemies.filter(e=>e.hp>0&&dist(e,this)<this.range)
+      const near=g.enemies.filter(e=>e.hp>0&&!e.hidden&&(!e.air||this.id===1||e.z<40)&&dist(e,this)<this.range)
         .sort((a,b)=>g.remaining(a)-g.remaining(b));
       if(!near.length){this.holding=[];return}
       if(!this.reload){
@@ -177,7 +181,7 @@ function makeHeroes(dist,bossKind){
       }
       // Keep an engagement until it ends. Re-sorting the line on progress
       // alone would rotate all colliding units through the same guard slot.
-      const blocked=near.filter(e=>e.hp>0&&dist(e,this)<55&&e.push<=0&&!e.dash&&!claimed.includes(e))
+      const blocked=near.filter(e=>e.hp>0&&e.lane==null&&dist(e,this)<55&&e.push<=0&&!e.dash&&!claimed.includes(e))
         .sort((a,b)=>Number(this.holding.includes(b.id))-Number(this.holding.includes(a.id)))
         .slice(0,this.id===0?2:1);
       if(blocked.length)g.duo?.gain(3*dt);

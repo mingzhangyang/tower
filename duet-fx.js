@@ -72,6 +72,7 @@ function duetFocus(){
   ctx.translate(f.x,f.y);ctx.scale(k,k);ctx.translate(-f.x,-f.y);
 }
 function duetEvent(name,p,d){
+  if(p.z)p={x:p.x,y:p.y-p.z};
   const {color,id}=d;
   if(name==='duet'){
     if(!reduced&&speed===1)slowTime=.55;
@@ -100,7 +101,7 @@ function drawDuet(front){
   const {x,y,time}=f,{color,id,name}=d.info;
   const r=[210,163,197,200,153,164][id];
   const t=reduced?1.05:time;
-  ctx.save();ctx.translate(x,y);
+  ctx.save();ctx.translate(x,y-(front?f.z||0:0));
   if(!front){
     ctx.scale(1,.64);ctx.rotate(t*.83);
     ellipse(0,0,r,r,color+'26',color,4);

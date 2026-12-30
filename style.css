@@ -585,3 +585,31 @@ h1{font-size:44px;margin:0 0 15px;color:#ffdf65;text-shadow:0 4px 0 #7b3a16}
 #duet i,#duet:before{left:27%}
 #duet.calm i{transition:none}
 #actions.twins #hero img,#actions.twins #partner img{animation:none}
+#actions #deck{gap:12px}
+#deck .card{width:105px;height:151px}
+#deck .card>img{width:99px;height:88px;left:0;top:-12px;object-fit:contain}
+#deck .card strong{font-size:20px;letter-spacing:-1px;white-space:nowrap}
+.card:nth-child(5){--c:#4068c2}
+.card:nth-child(6){--c:#109690}
+#deck .card:nth-child(6) strong{font-size:17px}
+#priority{margin:11px auto 0;width:100%}
+.islands{grid-template-columns:repeat(5,1fr);gap:13px}
+.duels{grid-template-columns:repeat(6,1fr)}
+.duel{padding-left:80px}
+.duel img{width:72px;object-fit:contain}
+.duel b{font-size:21px}
+.duel span{font-size:16px}
+.island small{font-size:17px}
+.records{grid-template-columns:repeat(3,1fr)}
+.records button{grid-template-columns:90px 1fr auto;font-size:20px;gap:6px}
+.records img{width:90px}
+.families button{font-size:20px;gap:3px}
+.families img{width:37px;object-fit:contain}
+#boss[data-kind="21"] div:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent 34%,#fff8 35%,transparent 36% 69%,#fff8 70%,transparent 71%)}
+.brief{display:flex;gap:40px;text-align:left;line-height:1.6;font-size:25px}
+.brief canvas{border-radius:19px;border:4px solid #568eb0}
+.brief section{display:flex;align-items:center;font-size:22px}
+.brief img{width:61px;height:48px;object-fit:contain}
+.brief canvas{position:static;display:block;width:668px;height:376px}
+#boss[data-kind="21"] img{object-fit:contain}
+#boss[data-kind="21"]:not([hidden])~#notify{top:225px;font-size:21px;padding:5px 16px}

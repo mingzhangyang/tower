@@ -186,7 +186,7 @@ function fixture(type,branch=null,count=1){
   const resolve=()=>g.shots.splice(0).forEach(s=>g.impact(s));
   return {g,t,st,fire,resolve,enemies:g.enemies};
 }
-test('all 12 evolutions are exclusive, paid once, movable and refundable',()=>{
+test('all 18 evolutions are exclusive, paid once, movable and refundable',()=>{
   const names=new Set();
   branches.forEach((row,type)=>row.forEach((spec,i)=>{
     const {g,t}=fixture(type);
@@ -210,7 +210,7 @@ test('all 12 evolutions are exclusive, paid once, movable and refundable',()=>{
     assert.ok(g.build(2,type));
     assert.equal(g.slots[2].branch,null);
   }));
-  assert.equal(names.size,12);
+  assert.equal(names.size,18);
 });
 test('ice, lightning and poison each react with a wet, marked target',()=>{
   const {g,enemies:[e]}=fixture(1);
@@ -835,7 +835,7 @@ test('migrate a V6 fight with no relics, preserve settings and wait until future
   const old=Save.fresh();old.version=6;old.last='caldera';delete old.discovered;delete old.visited;
   old.mastery[1]=14;old.records.isle={wave:10,life:17};old.runs.caldera=Save.snapshot(g);
   const migrated=Save.decode(JSON.stringify(old)),copy=Save.restore(migrated.runs.caldera);
-  assert.equal(migrated.version,11);assert.deepEqual(migrated.mastery,old.mastery);
+  assert.equal(migrated.version,12);assert.deepEqual(migrated.mastery,old.mastery);
   assert.deepEqual(migrated.records,old.records);
   copy.embark();assert.equal(copy.voyage.offer,null);
   advance(copy,600);advance(g,600);
@@ -1063,7 +1063,7 @@ test('V7 migration preserves records, relic drafts and independent trial slots',
   old.runs.caldera=Save.snapshot(voyageGame());
   old.runs.trial7=Save.snapshot(heroFight(2,7));
   const saved=Save.decode(JSON.stringify(old));
-  assert.deepEqual(saved,{...old,fleet:{...Fleet.fresh(),sand:200,crystal:4,xp:50,legacy:{sand:80,crystal:2,xp:50}},lineup:[old.runs.caldera.hero.id],version:11,deepest:0,highScore:0});
+  assert.deepEqual(saved,{...old,fleet:{...Fleet.fresh(),sand:200,crystal:4,xp:50,legacy:{sand:80,crystal:2,xp:50}},lineup:[old.runs.caldera.hero.id],version:12,deepest:0,highScore:0});
 });
 test('invalid abyss records, ranks, gates and elite timers are rejected at import',()=>{
   const g=castingGate(),book=Save.fresh();at(g,568,11);
@@ -1231,7 +1231,7 @@ test('V8 records, abyss ranks, medals and state are isolated when upgrading',()=
   const g=castingGate();g.depth.ranks=[1,2,3];old.highScore=3251;old.deepest=14;
   old.last='abyss';old.runs.abyss=Save.snapshot(g);old.wins=[5,8];
   const b=Save.decode(JSON.stringify(old));
-  assert.deepEqual(b,{...old,fleet:{...Fleet.fresh(),sand:448,crystal:8,xp:240,legacy:{sand:328,crystal:6,xp:240}},lineup:[g.hero.id],version:11,medals:Array(16).fill(0),furthest:0});
+  assert.deepEqual(b,{...old,fleet:{...Fleet.fresh(),sand:448,crystal:8,xp:240,legacy:{sand:328,crystal:6,xp:240}},lineup:[g.hero.id],version:12,medals:Array(16).fill(0),furthest:0});
   b.runs.expedition=Save.snapshot(fleet());b.runs.trial12=Save.snapshot(dragonFight());
   assert.deepEqual(Save.decode(JSON.stringify(b)),b);
 });

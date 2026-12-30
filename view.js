@@ -1,10 +1,10 @@
 const $=id=>document.getElementById(id);
-const canvas=$('map'),ctx=canvas.getContext('2d');
+const canvas=$('map'),ctx=canvas.getContext('2d',{alpha:false});
 const sprites={};
 const artURL=id=>window.inlineArt?.[id] || 'assets/'+id+'.webp';
 function loadArt(){
   const variants=branches.flatMap((row,type)=>row.map((_,branch)=>towerIcon({type,branch})));
-  return Promise.all([...bonds.map(d=>"bond"+d.id),...relics.map(r=>'r'+r.id),...roster.flatMap((_,i)=>['h'+i,'k'+i]),...variants,'bases',...Array.from({length:7},(_,i)=>'mount'+i),'isle','caldera','abyss','storm','inlet',...Array.from({length:beasts.length},(_,i)=>'e'+i),'t0','t1','t2','t3','i0','i1','i2','i3'].map(id=>{
+  return Promise.all([...bonds.map(d=>"bond"+d.id),...relics.map(r=>'r'+r.id),...roster.flatMap((_,i)=>['h'+i,'k'+i]),...variants,'bases',...Array.from({length:7},(_,i)=>'mount'+i),'strait','ship0','ship1','ship2','ship3','t4','t5','isle','caldera','abyss','storm','inlet',...Array.from({length:beasts.length},(_,i)=>'e'+i),'t0','t1','t2','t3','i0','i1','i2','i3'].map(id=>{
     const img=sprites[id]=new Image();
     img.src=artURL(id);return img.decode();
   }));
@@ -23,11 +23,11 @@ function resize(){
   frame.style.transform='translate(-50%,-50%) rotate('+(rotated?90:0)+'deg) scale('+fit+')';
   frame.classList.toggle('short',frameH<880);
   frame.classList.toggle('small',width<=1000);
-  const ratio=Math.min(1.65,Math.max(.85,fit*devicePixelRatio));
+  const ratio=low?.62:Math.min(1.65,Math.max(.68,fit*devicePixelRatio));
   canvas.width=Math.ceil(1672*ratio);
   canvas.height=Math.ceil(frameH*ratio);
   ctx.setTransform(ratio,0,0,ratio*ys,0,ratio*oy);
-  ctx.imageSmoothingQuality='high';
+  ctx.imageSmoothingQuality='low';
 }
 function pointer(e){
   const dx=e.clientX-innerWidth/2,dy=e.clientY-innerHeight/2;
@@ -36,10 +36,11 @@ function pointer(e){
 const tau=Math.PI*2,rand=Math.random;
 let now=0,fx=[];
 function effect(type,p,ttl,data={}){
+  if(fx.length>(low?85:230)&&type==='spark')return;
   fx.push({type,x:p.x,y:p.y,ttl,time:0,...data});
 }
 function particles(p,color,n,power=110){
-  if(reduced)n=Math.ceil(n*.25);
+  if(reduced||low)n=Math.ceil(n*.25);
   for(let i=0;i<n;i++){
     let a=rand()*tau,k=power*(.35+rand());
     effect('spark',p,rand()*.4+.25,{color,vx:k*Math.cos(a),vy:k*Math.sin(a)-60,size:3+rand()*6});
@@ -56,6 +57,7 @@ function line(points,color,width){
   ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
 }
 function glow(x,y,r,color){
+  if(low){ellipse(x,y,r*.55,r*.55,color.slice(0,7)+'50');return}
   const g=ctx.createRadialGradient(x,y,0,x,y,r);
   g.addColorStop(0,color);g.addColorStop(1,color.slice(0,7)+'00');
   ellipse(x,y,r,r,g);
@@ -94,7 +96,7 @@ function scenery(){
     let t=Math.sin(j+now*(1+j%4*.5));
     if(t>.65)star(x+Math.sin(now+j)*5,y, (t-.65)*21,'#ffffffdb');
   }
-  if(id==='abyss')return;
+  if(id==='abyss'||game.ship)return;
   const volcano=id==='caldera';
   glow(volcano?1576:1593,volcano?229:185,84+8*Math.sin(now*2),'#fff595bd');
   for(let [x,y] of chests){
@@ -262,12 +264,12 @@ function rangeAt(p,r){
 }
 function turret(p,t,ghost=false){
   const type=t.type,boost=1+(t.level-1)*.085;
-  const h=[108,122,112,125][type]*boost;
+  const h=[108,122,112,125,113,113][type]*boost;
   ctx.save();ctx.translate(p.x,p.y);
   if(ghost)ctx.globalAlpha=.68;
   ellipse(4,4,48,27,'#381d1355');
   ellipse(0,4,42,21,'#230d0866');
-  drawWeapon(t,p);
+  if(type>=4)gunArt(t);else drawWeapon(t,p);
   if(t.branch==null&&t.level===2&&game.gold>=game.stats(t).price&&game.state==='ready'){
     const y=-h+10+4*Math.sin(now*4);
     const up=[{x:-10,y},{x:0,y:y-8},{x:10,y}];
@@ -283,14 +285,15 @@ function turret(p,t,ghost=false){
 }
 function enemy(e){
   let {x,y,size:w,kind}=e;
-  ellipse(x,y,w*.39,w*.157,'#4a261b44');
-  ellipse(x,y,w*.28,w*.1,'#4a261b4d');
+  if(e.lane!=null)y-=e.z;
+  if(!e.air)ellipse(x,y+(e.z||0),w*.39,w*.157,'#4a261b44');
+  if(!e.air)ellipse(x,y+(e.z||0),w*.28,w*.1,'#4a261b4d');
   if(e.slow)ellipse(x,y,w*.47,w*.24,'#26baff66','#cdfaff',2.6);
   if(e.wet)ellipse(x,y,w*.5,w*.26,null,'#269eff',4);
   if(kind===6||kind===7)bossAura(e);
   if(kind===12)glow(x,y-82,134,e.cast?'#ffcd55ce':'#156dffb8');
-  else if(kind>=8)drawDeepEnemy(e);
-  drawBody(e);
+  else if(kind>=8&&kind<=11)drawDeepEnemy(e);
+  if(kind>=13)drawWarUnit(e);else drawBody(e);
   if(game.tide.high&&onBridge(e)){
     const r=w*.43;
     ellipse(x,y,r,w*.105,'#00c8e4ae','#dbffff',3);
@@ -310,7 +313,7 @@ function enemy(e){
     ctx.restore();
   }
   if(e.exposed)ellipse(x,y,w*.53,w*.28,null,'#b7ff31',3);
-  if(e.ember){
+  if(e.ember||e.fire){
     for(let j=0;j<3;j++){
       const t=(game.clock*1.8+j*.33)%1;
       glow(x+(j-1)*w*.25,y-t*28,11*(1-t)+4,'#ff5c04');
@@ -329,7 +332,7 @@ function enemy(e){
       ellipse(x+Math.sin(j*4+e.id)*w*.39,y-w*t,5-t*3,5-t*3,'#adff25','#489300',1)
     }
   }
-  let width=bossKind(kind)?114:kind>8?64:47,top=y-w*(kind===0?.86:1)-10;
+  let width=bossKind(kind)?114:kind>8?64:47,top=y-w*(kind===21?.36:kind===0?.86:1)-10;
   ctx.fillStyle='#1c2436';ctx.beginPath();ctx.roundRect(x-width/2-2,top-2,width+4,11,4);ctx.fill();
   if(e.shield){
     ctx.fillStyle='#ffda46';ctx.fillRect(x-width/2,top-7,width*e.shield/Math.round(e.max*.4),5);
@@ -343,6 +346,26 @@ function enemy(e){
   ctx.fillStyle=pct>.5?'#84f137':pct>.25?'#ffcc29':'#ff4730';ctx.fillRect(x-width/2,top,width*pct,7);
 }
 function effectArt(f){
+  if(f.type==='wreck')return wreckArt(f);
+  if(f.type==='armor'){
+    const a=f.time/f.ttl;
+    ctx.save();ctx.translate(f.x+f.dx*a,f.y-192*a+408*a*a);
+    ctx.rotate(f.spin+a*6);ctx.globalAlpha=1-a;
+    line([{x:-21,y:0},{x:19,y:-6}],'#f5b746',20);
+    line([{x:-20,y:0},{x:18,y:-6}],'#472d64',14);
+    ctx.restore();return;
+  }
+  if(f.type==='salvoArc'){
+    const a=f.time/f.ttl;
+    if(f.laser){
+      const p={x:f.to.x+(a-.5)*360,y:f.to.y};
+      line([f,p],'#ff3b23',19);line([f,p],'#fff9bc',7);glow(p.x,p.y,58,'#ff7304');
+    }else{
+      const x=f.x+(f.to.x-f.x)*a,y=f.y+(f.to.y-f.y)*a-300*a*(1-a);
+      glow(x,y,25,'#ff7022');ellipse(x,y,9,9,'#341935','#ffbb37',3);
+    }
+    return;
+  }
   const t=f.time/f.ttl,{x,y,color}=f;
   ctx.save();ctx.globalAlpha=Math.min(1,1.6*(1-t));
   if(f.type==='recede')drawRecede(f,t);
@@ -426,7 +449,7 @@ function render(dt){
   duetFocus();camera();
   shake=Math.max(0,shake-dt*35);
   scenery();
-  if(game.stage.id==='isle')drawInlet();else if(game.stage===abyss)drawAbyss();else drawCaldera();
+  if(game.ship)drawStrait();else if(game.stage.id==='isle')drawInlet();else if(game.stage===abyss)drawAbyss();else drawCaldera();
   drawRaft();
   trail();
   const focus=drag?.active?hover:selected!==null?selected:hover;
@@ -456,17 +479,20 @@ function render(dt){
   game.pads.forEach((p,i)=>padArt(i));
   if(game.wire)cable(game.wire.a,game.wire.b,false);
   if(drag?.active&&drag.slot!=null)cable(game.pads[drag.slot],hover===null?drag.pos:game.pads[hover],true);
-  let objects=game.enemies.map(e=>({y:bossKind(e.kind)?e.y+55:e.y,draw:()=>enemy(e)}));
+  // Aircraft shadows belong below every deck and tower even at high z.
+  for(const e of game.enemies)if(e.air)ellipse(e.x,e.y,e.size*.42,e.size*.14,'#111f425c');
+  let objects=game.enemies.map(e=>({y:e.z>36?e.y+900:bossKind(e.kind)?e.y+55:e.y,draw:()=>enemy(e)}));
   game.slots.forEach((t,i)=>{
     if(t)objects.push({y:game.pads[i].y,draw:()=>turret(game.pads[i],t,drag?.active&&drag.slot===i)});
   });
+  if(game.ship)objects.push({y:game.ship.y,draw:guardShip});
   for(const h of game.team)objects.push({y:h.y+19,draw:()=>drawHero(h)});
   objects.sort((a,b)=>a.y-b.y).forEach(o=>o.draw());
   if(drag?.active&&!drag.hero){
     turret(hover===null?drag.pos:game.pads[hover],drag.slot!=null?game.slots[drag.slot]:newTower(buy),true)
   }else if(buy!==null&&hover!==null&&!game.slots[hover])turret(game.pads[hover],newTower(buy),true);
   drawDuet(true);
-  game.shots.forEach(shot);
+  game.shots.forEach(shot);warOverlay();
   const rate=game.state==='fight'?Math.sqrt(speed):1;
   fx=fx.filter(f=>(f.time+=dt*rate)<f.ttl);
   // Text stays legible above flashes and projectiles.

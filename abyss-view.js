@@ -138,6 +138,10 @@ function abyssIntel(btn,row){
   const caption=b?'第 '+n+' 波　'+b.name:port.name;
   const tip=b?b.tip:port.hazard;
   const ids=[0,1,2,3,4,9,10,11],d=game.depth;
+  if(d?.sky)for(let k=17;k<=20;k++)if(game.order.includes(spawnCode(k))){
+    const empty=ids.findIndex(i=>!game.order.includes(spawnCode(i)));
+    if(empty<0)ids.push(k);else ids[empty]=k;
+  }
   const unit=id=>{
     const m=beasts[id],count=game.order.split(spawnCode(id)).length-1;
     return '<div class="abyUnit '+(count?'':'empty')+'"><img src="'+artURL('e'+id)+'" alt=""><b>'+m.name+' ×'+count+'</b><span>'+m.desc+'</span></div>';

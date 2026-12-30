@@ -26,7 +26,7 @@ function camera(){
 function caption(type,e,data){
   const combo=type==='combo',ttl=combo?.76:.53;
   const active=fx.filter(f=>(f.type==='damage'||f.type==='combo')&&f.time/f.ttl<.85);
-  const y=e.y-e.size*(e.kind===0?.86:1)-(combo?64:21);
+  const y=e.y-(e.z||0)-e.size*(e.kind===0?.86:1)-(combo?64:21);
   const row=Math.max(y,((game.stage.id==='isle'&&e.x>590&&e.x<1080&&!$('boss').hidden?220:156)-oy)/ys);
   if(!combo&&!bossKind(e.kind)&&active.filter(f=>f.type==='damage'&&Math.abs(e.x-f.x)<115&&Math.abs(row-f.y)<85).length>=2)return;
   for(const dx of [0,-66,66,-121,121]){
@@ -41,7 +41,7 @@ function hitFeedback(e,amount,{source,from}){
   const dx=from?e.x-from.x:-1,dy=from?e.y-from.y:0,d=Math.hypot(dx,dy)||1;
   const force=(source==='cannon'?10:source==='venom'?4:6)*(bossKind(e.kind)?.45:1);
   const prev=hits.get(e),fresh=prev&&game.clock-prev.time<.07;
-  const color=hitColors[source];
+  const color=hitColors[source]||'#fff6a3';
   hits.set(e,{time:game.clock,dx:fresh?prev.dx:force*dx/d,dy:fresh?prev.dy:force*dy/d,
     color,high:fresh?prev.high:Math.max(0,e.hp)+amount});
   if(!numbers||source==='wave')return;
@@ -114,7 +114,7 @@ function shot(s){
   const arc=arrow?3:flask?65:key==='salvo'?23:46;
   const color=s.type===4?'#ff6a11':s.type?'#aaff16':key==='gravity'?'#da85ff':key==='lava'?'#ff6700':'#ffb11d';
   const point=u=>({x:from.x+(target.x-from.x)*u,
-    y:from.y+(target.y-target.size*.38-from.y)*u-4*arc*u*(1-u)});
+    y:from.y+(target.y-(target.z||0)-target.size*(target.kind===21?.18:.38)-from.y)*u-4*arc*u*(1-u)});
   const {x,y}=point(t);
   ctx.save();
   const prev=point(t-.04);
@@ -170,7 +170,7 @@ function drawBolt(f,t){
 }
 function debris(p,kind,color,n,r){
   const origin={x:p.x,y:p.y-19};
-  const count=reduced?3:n;
+  const count=reduced||low?3:n;
   for(let j=0;j<count;j++){
     const a=(j+rand()*.65)*tau/count,s=r*(.34+rand()*.66);
     effect('chip',origin,.35+rand()*.31,{kind,color,dx:s*Math.cos(a),dy:s*Math.sin(a)*.66,
