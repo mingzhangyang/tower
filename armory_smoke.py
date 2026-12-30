@@ -38,7 +38,7 @@ def verify(browser, url, mobile, tmp):
         const raw=JSON.stringify(b)
         localStorage.setItem('tidewatch.v13.base',raw)
         window.removeEventListener('pagehide',saveNow)
-        localStorage.removeItem('tidewatch.v15.base')
+        localStorage.removeItem('tidewatch.v16.base')
         return raw
     }""")
     page.reload(timeout=60000)

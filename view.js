@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id);
 const canvas=$('map'),ctx=canvas.getContext('2d',{alpha:false});
 const sprites={};
-const artURL=id=>window.inlineArt?.[id] || 'assets/'+id+'.webp';
+const artURL=id=>window.inlineArt?.[id] || 'assets/'+id+(id==='e22'?'.svg':'.webp');
 function loadArt(){
   const variants=branches.flatMap((row,type)=>row.map((_,branch)=>towerIcon({type,branch})));
   return Promise.all([...bonds.map(d=>"bond"+d.id),...relics.map(r=>'r'+r.id),...roster.flatMap((_,i)=>['h'+i,'k'+i]),...variants,'lord0','lord1','lord2','realm0','realm1','realm2','pacts','bases',...Array.from({length:7},(_,i)=>'mount'+i),'strait','ship0','ship1','ship2','ship3','t4','t5','isle','caldera','abyss','storm','inlet',...Array.from({length:beasts.length},(_,i)=>'e'+i),'t0','t1','t2','t3','i0','i1','i2','i3'].map(id=>{
@@ -10,6 +10,27 @@ function loadArt(){
   }));
 }
 let crowded=false;
+// Quality is local to the renderer. Sample real frame intervals, never the
+// simulation clock (which can be accelerated, paused or slowed by hits).
+const diveQuality={
+  light:false,seconds:0,frames:0,
+  sample(dt,active){
+    if(!active){
+      this.seconds=this.frames=0;
+      this.light=false;
+      return;
+    }
+    if(!(dt>0&&dt<.5))return;
+    this.seconds+=dt;
+    this.frames++;
+    // Hysteresis avoids repeatedly reallocating the canvas near a threshold.
+    if(this.seconds<(this.light?4:1.2))return;
+    const fps=this.frames/this.seconds;
+    if(fps<34)this.light=true;
+    else if(fps>50)this.light=false;
+    this.seconds=this.frames=0;
+  }
+};
 let frameH,ys,oy,fit,rotated;
 function resize(){
   const w=innerWidth,h=innerHeight;
@@ -24,7 +45,8 @@ function resize(){
   frame.style.transform='translate(-50%,-50%) rotate('+(rotated?90:0)+'deg) scale('+fit+')';
   frame.classList.toggle('short',frameH<880);
   frame.classList.toggle('small',width<=1000);
-  const ratio=crowded?Math.min(.58,fit):low?.62:Math.min(1.65,Math.max(.68,fit*devicePixelRatio));
+  let ratio=crowded?Math.min(.58,fit):low?.62:Math.min(1.65,Math.max(.68,fit*devicePixelRatio));
+  if(diveQuality.light&&!low)ratio=Math.min(ratio,.6);
   canvas.width=Math.ceil(1672*ratio);
   canvas.height=Math.ceil(frameH*ratio);
   ctx.setTransform(ratio,0,0,ratio*ys,0,ratio*oy);
@@ -51,15 +73,15 @@ function particles(p,color,n,power=110){
     effect('spark',p,rand()*.4+.25,{color,vx:k*Math.cos(a),vy:k*Math.sin(a)-60,size:3+rand()*6});
   }
 }
-function ellipse(x,y,w,h,color,stroke,width){
-  ctx.beginPath();ctx.ellipse(x,y,w,h,0,0,tau);
-  if(color){ctx.fillStyle=color;ctx.fill()}
-  if(stroke){ctx.lineWidth=width;ctx.strokeStyle=stroke;ctx.stroke()}
+function ellipse(x,y,w,h,color,stroke,width,ink=ctx){
+  ink.beginPath();ink.ellipse(x,y,w,h,0,0,tau);
+  if(color){ink.fillStyle=color;ink.fill()}
+  if(stroke){ink.lineWidth=width;ink.strokeStyle=stroke;ink.stroke()}
 }
-function line(points,color,width){
-  ctx.beginPath();ctx.lineJoin='round';ctx.lineCap='round';
-  for(let p of points)ctx.lineTo(p.x,p.y);
-  ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
+function line(points,color,width,ink=ctx){
+  ink.beginPath();ink.lineJoin='round';ink.lineCap='round';
+  for(let p of points)ink.lineTo(p.x,p.y);
+  ink.strokeStyle=color;ink.lineWidth=width;ink.stroke();
 }
 const halos=new Map();
 function glow(x,y,r,color){
@@ -79,13 +101,13 @@ function glow(x,y,r,color){
   g.addColorStop(0,color);g.addColorStop(1,color.slice(0,7)+'00');
   ellipse(x,y,r,r,g);
 }
-function star(x,y,r,color){
-  ctx.beginPath();
+function star(x,y,r,color,ink=ctx){
+  ink.beginPath();
   for(let i=0;i<8;i++){
     let a=tau*i/8,k=r*(i%2?.28:1);
-    ctx.lineTo(x+Math.cos(a)*k,y+Math.sin(a)*k*1.2)
+    ink.lineTo(x+Math.cos(a)*k,y+Math.sin(a)*k*1.2)
   }
-  ctx.fillStyle=color;ctx.fill();
+  ink.fillStyle=color;ink.fill();
 }
 function textAt(str,x,y,size,color='#fff'){
   ctx.textAlign='center';ctx.font='1000 '+size+'px Arial,"Noto Sans CJK SC",sans-serif';
@@ -96,8 +118,7 @@ function imageAt(id,x,y,w,h=w){
   const img=sprites[id],s=Math.min(w/img.width,h/img.height);
   ctx.drawImage(img,x-img.width*s/2,y-img.height*s,img.width*s,img.height*s);
 }
-function scenery(){
-  const {chests,id}=game.stage,image=sprites[game.arena];
+function terrainImage(image){
   ctx.drawImage(image,0,0);
   if(oy>0){
     const extra=oy/ys;
@@ -106,6 +127,10 @@ function scenery(){
     ctx.drawImage(image,0,876,1672,65,0,-941-extra-1,1672,extra+1);
     ctx.restore();
   }
+}
+function scenery(){
+  const {chests,id}=game.stage;
+  terrainImage(sprites[game.arena]);
   // Sun glints fade in and out only over open water.
   for(let j=1;j<115;j++){
     let x=(j*783.31)%1672,y=j%2?j*359%60:856+j*713%85;
@@ -479,16 +504,24 @@ function cable(a,b,preview){
   }
   ctx.restore();
 }
-function render(dt){
+function render(dt,frameSeconds=0){
   // Hysteresis prevents resizing around a single population threshold.
   const dense=!!game.r&&game.enemies.length>=(crowded?23:36);
-  if(dense!==crowded){crowded=dense;resize()}
+  const below=game.dive?.below,light=diveQuality.light;
+  diveQuality.sample(frameSeconds,below&&!low&&game.state==='fight');
+  if(dense!==crowded||light!==diveQuality.light){crowded=dense;resize()}
   now+=dt;
   ctx.save();
   duetFocus();camera();
   shake=Math.max(0,shake-dt*35);
-  if(game.r)Sea.terrain();else scenery();
-  if(game.r){}else if(game.ship)drawStrait();else if(game.stage.id==='isle')drawInlet();else if(game.stage===abyss)drawAbyss();else drawCaldera();
+  if(game.r)Sea.terrain();
+  else{
+    if(below)seabed();else scenery();
+    if(game.ship)drawStrait(below);
+    else if(game.stage.id==='isle')drawInlet();
+    else if(game.stage===abyss)drawAbyss();
+    else drawCaldera();
+  }
   drawRaft();
   trail();
   const focus=drag?.active?hover:selected!==null?selected:hover;
@@ -520,7 +553,7 @@ function render(dt){
   if(drag?.active&&drag.slot!=null)cable(game.pads[drag.slot],hover===null?drag.pos:game.pads[hover],true);
   // Aircraft shadows belong below every deck and tower even at high z.
   for(const e of game.enemies)if(e.air)ellipse(e.x,e.y,e.size*.42,e.size*.14,'#111f425c');
-  let objects=game.enemies.map(e=>({y:e.z>36?e.y+900:bossKind(e.kind)?e.y+55:e.y,draw:()=>enemy(e)}));
+  let objects=game.enemies.map(e=>({y:e.z>36?e.y+900:bossKind(e.kind)?e.y+55:e.y,draw:()=>game.dive?layerEnemy(e):enemy(e)}));
   game.slots.forEach((t,i)=>{
     if(t)objects.push({y:game.pads[i].y,draw:()=>turret(game.pads[i],t,drag?.active&&drag.slot===i)});
   });

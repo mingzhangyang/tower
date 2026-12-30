@@ -34,6 +34,7 @@ const DeepBattle=(()=>{
  return class extends B.Battle{
   constructor(r,emit=()=>{}){
    super(()=>{},'strait')
+   delete this.dive // Forbidden voyages retain their own detection rules.
    this.r=r;this.chapter=Math.floor((r.path.length-1)/4)
    if(!r.daily&&!r.trial)this.armory=r.armory
    this.fleet=r.fleet;this.deploy(...r.team)

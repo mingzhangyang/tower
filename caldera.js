@@ -1,26 +1,26 @@
 // Art for the volcanic island. Locations use the same projected road as combat.
-function basaltPad({x,y}){
-  ctx.save();ctx.translate(x,y);
-  ellipse(3,13,61,37,'#2b173366');
-  ellipse(0,9,54,37,'#302239','#291725',3);
-  ellipse(0,7,53,36,'#976645','#ffb746',3);
+function basaltPad({x,y},ink=ctx){
+  ink.save();ink.translate(x,y);
+  ellipse(3,13,61,37,'#2b173366',null,0,ink);
+  ellipse(0,9,54,37,'#302239','#291725',3,ink);
+  ellipse(0,7,53,36,'#976645','#ffb746',3,ink);
   for(let j=0;j<14;j++){
     const a=j*tau/14;
-    ctx.beginPath();ctx.ellipse(0,5,48,32,0,a+.012,a+tau/14-.012);
-    ctx.lineWidth=11;ctx.strokeStyle=j>7?'#6473a1':j<5?'#42385a':'#62557a';ctx.stroke();
+    ink.beginPath();ink.ellipse(0,5,48,32,0,a+.012,a+tau/14-.012);
+    ink.lineWidth=11;ink.strokeStyle=j>7?'#6473a1':j<5?'#42385a':'#62557a';ink.stroke();
   }
-  const rock=ctx.createLinearGradient(0,-38,5,36);
+  const rock=ink.createLinearGradient(0,-38,5,36);
   rock.addColorStop(0,'#fff1bc');rock.addColorStop(.38,'#c5b2ad');rock.addColorStop(1,'#6d658c');
-  ellipse(0,-3,52,35,rock,'#47304a',2);
-  ellipse(0,-3,45,30,'#78503e','#fff0ae',2.3);
-  const brass=ctx.createLinearGradient(0,-33,0,26);
+  ellipse(0,-3,52,35,rock,'#47304a',2,ink);
+  ellipse(0,-3,45,30,'#78503e','#fff0ae',2.3,ink);
+  const brass=ink.createLinearGradient(0,-33,0,26);
   brass.addColorStop(0,'#db9954');brass.addColorStop(1,'#ffdd94');
-  ellipse(0,-4,42,28,brass,'#ffcd5c',3);
+  ellipse(0,-4,42,28,brass,'#ffcd5c',3,ink);
   for(let i=0;i<4;i++){
     const a=i*tau/4,px=48*Math.cos(a),py=-3+32*Math.sin(a);
-    ellipse(px,py,4,3,'#ffdc75','#724737',1);
+    ellipse(px,py,4,3,'#ffdc75','#724737',1,ink);
   }
-  ctx.restore();
+  ink.restore();
 }
 function hotSpring(vent){
   const {x,y}=vent.path[vent.s],ice=vent.status==='wet',lit=game.route===vent.path;

@@ -5,7 +5,7 @@ const Save=(()=>{
   const waters=typeof module==='undefined'?Waters:require('./waters');
   const equipment=typeof module==='undefined'?Armory:require('./armory');
   const fleetAPI=typeof module==='undefined'?Fleet:require('./fleet');
-  const slots=['caldera','isle','trial5','trial6','trial7','abyss','trial8','expedition','trial12','strait','trial21'];
+  const slots=['caldera','isle','trial5','trial6','trial7','abyss','trial8','expedition','trial12','strait','trial21','trial22'];
   const key=g=>g.expedition?'expedition':g.trial?'trial'+g.trial:g.stage.id;
   const fresh=()=>({version:12,waters:waters.fresh(),pairedWaves:0,lineup:[0,1],fleet:fleetAPI.fresh(),medals:Array(16).fill(0),furthest:0,deepest:0,highScore:0,discovered:[],visited:[],last:'expedition',runs:{},mastery:[0,0,0,0],gifts:[],wins:[],
     records:{strait:{wave:0,life:0},isle:{wave:0,life:0},caldera:{wave:0,life:0}},settings:null});
@@ -36,7 +36,7 @@ const Save=(()=>{
     const w=g.wire;
     return JSON.parse(JSON.stringify({
       armory:g.r?undefined:g.armory,path:g.expedition?.path,depth:g.depth,voyage:g.voyage,map:g.stage.id,trial:g.trial,state:g.state,wave:g.wave,gold:g.gold,life:g.life,kills:g.kills,
-      ship:g.ship,ice:g.ice,mines:g.mines,rounds:g.rounds,fleetCD:g.fleetCD,clock:g.clock,uid:g.uid,spawn:g.spawn,timer:g.timer,skill:g.skill,wireCD:g.wireCD,
+      dive:g.dive,ship:g.ship,ice:g.ice,mines:g.mines,rounds:g.rounds,fleetCD:g.fleetCD,clock:g.clock,uid:g.uid,spawn:g.spawn,timer:g.timer,skill:g.skill,wireCD:g.wireCD,
       modified:g.modified,opened:[...g.opened],boons:[...g.boons],choices:g.state==='pick'?g.choices:null,
       reactions:g.reactions,tide:g.tide,hero:g.hero,mate:g.mate||undefined,duo:g.duo||undefined,second:g.mate?!!g.second:undefined,slots:g.slots,seals:g.pads.map(p=>p.sealed),
       pools:g.pools,wire:w&&{a:g.pads.indexOf(w.a),b:g.pads.indexOf(w.b),left:w.left,caught:[...w.caught]},
@@ -101,7 +101,7 @@ const Save=(()=>{
     return v;
   }
   function restore(s,emit){
-    check(['caldera','isle','abyss','strait'].includes(s.map)&&[0,5,6,7,8,12,21].includes(s.trial));
+    check(['caldera','isle','abyss','strait'].includes(s.map)&&[0,5,6,7,8,12,21,22].includes(s.trial));
     const g=new sim.Battle(emit,s.map,s.trial);
     check(g.stage.id===s.map&&(!s.trial||s.wave===g.wave));
     check(['fight','ready','pick'].includes(s.state));
@@ -135,6 +135,10 @@ const Save=(()=>{
     g.kills=int(s.kills,4e7);g.uid=int(s.uid,4e7);
     g.fleetCD=s.fleetCD===undefined?0:num(s.fleetCD,0,28);
     if(g.ship){
+      if(s.dive!==undefined){
+        const d=s.dive;
+        g.dive={below:bool(d.below),cooldown:num(d.cooldown,0,8),used:unique(d.used,g.trial===22?3:0,2)};
+      }else check(g.trial!==22);
       g.ship={...fields(s.ship,'x y turn cd repair'),gun:int(s.ship.gun,2),shield:num(s.ship.shield,0,100)};
     }
     g.ice=list(s.ice??[],128).map(p=>fields(p,'x y radius left'));
@@ -193,7 +197,7 @@ const Save=(()=>{
     }
     g.pools=list(s.pools,128).map(p=>fields(p,'x y left dps radius'));
     const enemies=list(s.enemies,100).map(e=>{
-      const kind=int(e.kind,g.ship?21:g.depth?.sky?20:g.expedition||g.trial===12?12:s.map==='abyss'?11:7);
+      const kind=int(e.kind,g.trial===22?22:g.ship?21:g.depth?.sky?20:g.expedition||g.trial===12?12:s.map==='abyss'?11:7);
       if(kind===12)check(s.map==='abyss'&&g.wave===10);
       check(['high','low'].includes(e.route));
       if(g.ship)check(kind<5||kind>=13);
@@ -213,7 +217,12 @@ const Save=(()=>{
         check(unit.air===(kind===21?unit.phase>1:sim.beasts[kind].air));
         check((kind>=17&&kind<=20?[2,3,4]:[0,1,5]).includes(e.lane));
         check(kind===21||unit.phase===1);
-        check(!unit.hidden||kind===16);
+        check(!unit.hidden||kind===16||kind===22);
+        if(kind===22){
+          check(unit.age>=0&&unit.reveal>=0&&unit.reveal<=5&&!e.cast);
+          const depth=sim.War.layer(unit.age);
+          check(unit.z===depth.z&&unit.hidden===(depth.stealth&&!unit.reveal));
+        }
         if(kind===14){
           unit.unload=num(e.unload,-1,1.1);
           if(unit.unload>0)unit.berth=int(e.berth,1);
@@ -283,7 +292,7 @@ const Save=(()=>{
     }
     b.last=raw.last;
     b.mastery=list(raw.mastery,4,4).map(n=>int(n,1e7));
-    b.wins=unique(raw.wins,raw.version>=12?6:raw.version>=9?5:4,raw.version>=12?21:raw.version>=9?12:raw.version===8?8:7);
+    b.wins=unique(raw.wins,raw.version>=12?7:raw.version>=9?5:4,raw.version>=12?22:raw.version>=9?12:raw.version===8?8:7);
     check(b.wins.every(sim.bossKind));
     b.gifts=list(raw.gifts,8).map(n=>int(n,7));
     if(raw.settings){

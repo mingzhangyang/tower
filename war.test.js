@@ -128,7 +128,10 @@ test('Ark trial is winnable and undefended beacon falls',()=>{
     assert.equal(g.state,defend?'won':'lost');
   }
 });
-test('full ten-wave campaign, all eight types, sky pursuit only on strait carry',()=>{
+test('full ten-wave campaign, all eight types, sky pursuit only on strait carry',t=>{
+  // Reproduce the 1, 0, 2 boon draw where the Ark outlives its escort.
+  let seed=4;
+  t.mock.method(Math,'random',()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296));
   const g=new Battle(undefined,'strait'),seen=new Set();
   g.fleet=Fleet.fresh();g.deploy(0,1);
   for(let wave=1;wave<=10;wave++){
@@ -140,7 +143,7 @@ test('full ten-wave campaign, all eight types, sky pursuit only on strait carry'
     for(let i=0;i<5000&&g.state==='fight';i++){
       g.tick(1/60);
       for(const e of g.enemies)seen.add(e.kind);
-      if(g.enemies.length>4&&i>400){
+      if((g.boss||g.enemies.length>4)&&i>400){
         g.surge();g.flagship();for(const h of g.team)h.cast(g);g.duo.cast(g);
       }
     }

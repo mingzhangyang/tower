@@ -1,7 +1,7 @@
 // World coordinates are measured on the island, with foreshortening on the y axis.
 const squash=.76;
 const dist=(a,b)=>Math.sqrt((a.x-b.x)**2+((a.y-b.y)/squash)**2);
-const bossKind=kind=>(kind>=5&&kind<=8)||kind===12||kind===21;
+const bossKind=kind=>(kind>=5&&kind<=8)||kind===12||kind===21||kind===22;
 // The spawn string stores one base-36 digit per enemy (A priest, B eel, C dragon).
 const spawnCode=kind=>kind.toString(36).toUpperCase();
 const waveBoss=order=>beasts.findIndex((_,i)=>bossKind(i)&&order.includes(spawnCode(i)));
@@ -145,7 +145,7 @@ const stages={
 // Trials replay the campaign wave with an editable defense. The same combat
 // rules, health, skill timers and victory condition apply.
 const trials={
-  21:War.trial,12:dragonTrial,8:abyssTrial,
+  22:War.leviathan,21:War.trial,12:dragonTrial,8:abyssTrial,
   5:{map:'isle',wave:10,gold:700,towers:[[1,0,0],[2,3,0],[4,1,1],[3,2,0]]},
   6:{map:'caldera',wave:5,gold:370,towers:[[1,0],[2,3],[4,1]]},
   7:{map:'caldera',wave:10,gold:600,towers:[[1,2,1],[2,3,0],[0,0,1],[3,0,0],[4,3,1],[6,1,1]]}
@@ -191,6 +191,7 @@ class Battle{
     this.emit=event;
     this.rounds=[];this.mines=[];this.ice=[];
     if(this.stage===War.stage)this.ship={x:825,y:679,turn:0,gun:0,cd:0,shield:100,repair:0};
+    if(this.ship)this.dive={below:false,cooldown:0,used:[]};
     this.gold=preset?.gold??300;this.life=20;this.wave=preset?.wave||1;this.kills=0;this.clock=0;
     this.state='ready';this.skill=0;this.wire=null;this.wireCD=0;this.opened=new Set();this.boons=new Set();
     this.fleetCD=0;this.modified=false;
@@ -249,6 +250,7 @@ class Battle{
   earned(id){return !!this.expedition?.earned(this,id)}
   get formation(){
     if(this.expedition)return this.expedition.plan(this.wave);
+    if(this.trial===22)return War.leviathan.formation;
     if(this.trial===12)return ports[8].waves[1];
     if(this.stage!==abyss)return this.stage.waves[this.wave-1];
     if(this.planNumber!==this.wave){
@@ -315,7 +317,7 @@ class Battle{
       }
       this.emit('undertow',this.route===this.stage.high?this.stage.low:this.stage.high);
     }
-    if(changed)for(const e of this.enemies)if(e.kind===16){e.reveal=3;e.hidden=false}
+    if(changed)for(const e of this.enemies)if(e.kind===16)War.reveal(this,e,3);
     if(changed){this.voyage?.tide(this);this.emit('tide',high)}
   }
   get tideInterval(){return this.voyage?.wind==='storm'?3.5:tidePeriod}
@@ -554,7 +556,7 @@ class Battle{
     }
     if(e.poison){
       if(!e.exposed)this.react(e,'corrode');
-      e.exposed=3;
+      e.exposed=e.kind===22?Math.max(e.exposed,3):3;
     }
     if(e.ember){
       e.ember=0;this.immobilize(e,'stun',.5);
@@ -725,6 +727,7 @@ class Battle{
     }
     this.voyage?.step(this,dt);
     if(this.ship){
+      if(this.dive)this.dive.cooldown=Math.max(0,this.dive.cooldown-dt);
       War.patrol(this,dt);
       if(Math.floor(this.clock/20)>Math.floor((this.clock-dt)/20)){
         const victim=this.enemies.find(e=>e.hp>0&&e.lane!=null);

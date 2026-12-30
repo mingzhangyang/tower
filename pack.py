@@ -14,7 +14,7 @@ for name in ('waters.js', 'waters-ui.js', 'armory.js', 'armory-ui.js', 'resonanc
 
 art = {}
 for asset in sorted((root / 'assets').iterdir()):
-    mime = 'image/webp' if asset.suffix == '.webp' else 'audio/mpeg'
+    mime = 'image/svg+xml' if asset.suffix == '.svg' else 'image/webp' if asset.suffix == '.webp' else 'audio/mpeg'
     url = f'data:{mime};base64,' + b64encode(asset.read_bytes()).decode('ascii')
     page = page.replace('assets/' + asset.name, url)
     if mime.startswith('image'):

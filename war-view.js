@@ -2,9 +2,24 @@
 let low=false;
 const priorities=['接近灯塔','生命最高','生命最低','空军优先','舰船优先','首领优先'];
 const phaseNames=['','海上霸权','天空堡垒','末日坠落'];
-function drawStrait(){
+// A single high-resolution socket preserves the original draw order above
+// moving water and ice. The floating platform is rendered separately.
+let straitSocket;
+function drawStraitPads(){
+  if(!straitSocket){
+    straitSocket=document.createElement('canvas');
+    straitSocket.width=272;straitSocket.height=192;
+    const ink=straitSocket.getContext('2d');
+    ink.scale(2,2);
+    basaltPad({x:68,y:42},ink);
+  }
+  game.pads.forEach(({x,y},i)=>{
+    if(i!==2)ctx.drawImage(straitSocket,x-68,y-42,136,96);
+  });
+}
+function drawStrait(below){
   const t=game.clock,storm=t%20>16;
-  if(!low&&!reduced){
+  if(!below&&!low&&!reduced){
     for(let i=0;i<44;i++){
       const x=(i*233+t*29)%1672,y=95+i*149%96;
       ellipse(x,y,4+9*Math.sin(t*2+i)**2,1.5,'#fffbc999');
@@ -53,10 +68,10 @@ function drawStrait(){
     ctx.restore();
     textAt('防空高地',865,391,22,'#fff799');
   }
-  game.pads.forEach((p,i)=>{if(i!==2)basaltPad(p)});
+  if(!below)drawStraitPads();
 }
 function wake(p,a,w){
-  if(low||reduced)return;
+  if(low||reduced||game.dive?.below)return;
   ctx.save();ctx.translate(p.x,p.y);ctx.rotate(a);
   for(let j=0;j<14;j++){
     const k=(game.clock*.94+j/14)%1;
@@ -116,7 +131,7 @@ function drawWarUnit(e){
   const air=e.air,ark=k===21,t=game.clock+e.id;
   if(!air&&!e.hidden)wake(e,e.heading,w);
   ctx.save();ctx.translate(x,y-z+(reduced?0:Math.sin(t*(air?5:3))*4));
-  if(e.hidden)ctx.globalAlpha=.29;
+  if(e.hidden&&!game.dive?.below)ctx.globalAlpha=.29;
   if(e.flash&&!reduced)ctx.translate(-e.flash*84,0);
   if(ark){
     arkWings(e);
@@ -289,12 +304,14 @@ function warIntel(){
     return '陆 '+n[0]+'　舰 '+n[1]+'　空 '+n[2];
   };
   const alerts=[];
+  const hint=game.trial===22?'<br>巨兽深潜时加速，普通塔与英雄普攻无法锁定。<br>鱼雷可追踪，雷击或声呐使其显形。<br>下潜触碰遗迹，每座仅一次并探测 5 秒。':'';
+
   if(/[H-L]/.test(game.order)&&!game.slots.some(t=>[2,3,4].includes(t?.type)))alerts.push('建议补充防空');
   if(game.order.includes('G')&&!game.slots.some(t=>t?.type===3||t?.type===5&&t.branch===2))alerts.push('反潜薄弱，转潮时集火');
   return '<h1>'+game.stage.name+' · 第 '+game.wave+' 波</h1><div class="brief"><div><canvas width="668" height="376"></canvas>'+
-   '<br>金色陆路　青色航道　紫色空路　⚓ 登陆<br>风向 '+(War.wind(game)>0?'南 ↓':'北 ↑')+'　'+(game.tide.high?'满潮 · 内湾开放':'低潮 · 浅滩露出')+'　'+Math.ceil(20-game.clock%20)+' 秒后风暴雷击</div>'+
+   '<br>金色陆路　青色航道　紫色空路　⚓ 登陆<br>风向 '+(War.wind(game)>0?'南 ↓':'北 ↑')+'　'+(game.tide.high?'满潮 · 内湾开放':'低潮 · 浅滩露出')+'　'+Math.ceil(20-game.clock%20)+' 秒后风暴雷击'+hint+'</div>'+
    '<div>本波　'+summary(game.order)+'<br>下波　'+summary(game.stage.waves[game.wave]?.[0])+'<br><b>'+alerts.join(' · ')+'</b>'+
-   War.units.map((e,i)=>'<section style="opacity:'+(game.order.includes(spawnCode(i+13))?1:.65)+'"><img src="'+artURL(game.r&&i===8?'lord'+game.chapter:'e'+(13+i))+'">'+(game.r&&i===8?Forbidden.bosses[game.chapter]:e.name+'　'+e.desc)+'</section>').join('')+'</div></div>';
+   War.units.slice(0,game.trial===22?10:9).map((e,i)=>'<section style="opacity:'+(game.order.includes(spawnCode(i+13))?1:.65)+'"><img src="'+artURL(game.r&&i===8?'lord'+game.chapter:'e'+(13+i))+'">'+(game.r&&i===8?Forbidden.bosses[game.chapter]:e.name+'　'+e.desc)+'</section>').join('')+'</div></div>';
 }
 function warChart(c){
   const v=c.getContext('2d');
@@ -310,4 +327,136 @@ function warChart(c){
     const p=War.landing(game,i);
     v.font='64px sans-serif';v.fillStyle='#fff';v.fillText('⚓',p.x-28,p.y+24);
   }
+}
+
+// Camera changes never start, stop or advance the simulation.
+$('submerge').onclick=()=>{
+  if(modal||!game.dive)return;
+  game.dive.below=!game.dive.below;
+  diveHUD();saveNow();
+};
+$('ping').onclick=()=>{
+  if(modal||!War.ping(game))return;
+  for(const e of game.enemies)if(War.contact(e))
+    effect('ring',e,.8,{radius:158,color:'#79fff0'});
+  diveHUD();saveNow();
+};
+War.ruins.forEach((site,i)=>{
+  const b=document.createElement('button');
+  b.style.left=site.x+'px';
+  b.innerHTML=site.name+'<small></small>';
+  b.onclick=()=>{
+    if(modal||!War.explore(game,i))return;
+    effect('ring',site,.8,{radius:190,color:'#ffea80'});
+    notify(site.story+' · '+site.effect,2500);
+    diveHUD();saveNow();
+  };
+  $('ruins').append(b);
+});
+function diveHUD(){
+  const d=game.dive;
+  $('depthControls').hidden=!d;
+  $('ruins').hidden=game.trial!==22||!d?.below;
+  if($('depthControls').hidden)return;
+  const toggle=$('submerge');
+  if(toggle.getAttribute('aria-pressed')!==String(d.below)){
+    toggle.textContent=d.below?'↑ 上浮':'↓ 下潜';
+    toggle.setAttribute('aria-pressed',d.below);
+  }
+  const contact=game.enemies.some(War.contact);
+  $('ping').disabled=!!d.cooldown||!contact||game.state!=='fight';
+  const label=d.cooldown?'声呐 '+Math.ceil(d.cooldown)+'s':'◎ 声呐';
+  if($('ping').textContent!==label)$('ping').textContent=label;
+  if(!$('ruins').hidden)War.ruins.forEach((site,i)=>{
+    const b=$('ruins').children[i],used=d.used.includes(i);
+    b.style.top=(oy+site.y*ys)+'px';
+    b.disabled=used||!game.boss||game.state!=='fight';
+    b.classList.toggle('spent',used);
+    const text=used?'已唤醒':site.effect;
+    if(b.lastChild.textContent!==text)b.lastChild.textContent=text;
+  });
+}
+const sonarLanes=[0,1,5].map(k=>War.stage.lanes[k].filter((_,j)=>j%15===0));
+// Keep one opaque map in world coordinates. Only the fixed pads belong in
+// this layer. The raft, ice, tide, warnings and live contacts are drawn later.
+let bedMap,bedKey;
+function paintBed(ink){
+  ink.drawImage(sprites.strait,0,0);
+  game.pads.forEach((p,i)=>{if(i!==2)basaltPad(p,ink)});
+  const wash=ink.createLinearGradient(0,0,0,941);
+  wash.addColorStop(0,'#047e98bb');wash.addColorStop(.6,'#032b52de');wash.addColorStop(1,'#030925f5');
+  ink.fillStyle=wash;ink.fillRect(0,0,1672,941);
+  for(let i=0;i<8;i++){
+    const x=270*i+30*Math.sin(i);
+    line([{x,y:0},{x:x-323,y:790}],'#69fff509',55+i*9,ink);
+  }
+  if(game.trial===22)for(const [i,p] of War.ruins.entries()){
+    const lit=!game.dive.used.includes(i);
+    ink.save();ink.translate(p.x,p.y);
+    if(lit){
+      const halo=ink.createRadialGradient(0,0,0,0,0,150);
+      halo.addColorStop(0,'#25ebce80');halo.addColorStop(1,'#25ebce00');
+      ink.fillStyle=halo;ink.fillRect(-150,-150,300,300);
+    }
+    for(const s of [-1,1]){
+      const x=s*86;
+      ink.fillStyle='#0b3851';ink.fillRect(x-12,-48,24,109);
+      ink.fillStyle=lit?'#56cbbc':'#40667f';ink.fillRect(x-10,-48,5,109);
+      for(const y of [-48,50])ink.fillRect(x-19,y,38,8);
+    }
+    line([{x:-115,y:-46},{x:0,y:-89},{x:115,y:-46}],'#448e99',13,ink);
+    star(0,-77,15,lit?'#ffe390':'#416c86',ink);
+    ellipse(0,64,131,19,'#04203d99','#299394',4,ink);
+    ink.restore();
+  }
+}
+function seabed(){
+  const key=game.trial===22?game.dive.used.reduce((mask,i)=>mask|(1<<i),0):-1;
+  if(!bedMap){
+    bedMap=document.createElement('canvas');
+    bedMap.width=1672;bedMap.height=941;
+  }
+  if(bedKey!==key){
+    paintBed(bedMap.getContext('2d',{alpha:false}));
+    bedKey=key;
+  }
+  terrainImage(bedMap);
+  const t=reduced?0:game.clock;
+  ctx.save();
+  ctx.setLineDash([21,18]);ctx.lineDashOffset=-t*26;
+  for(const lane of sonarLanes)line(lane,'#79faff77',4);
+  ctx.setLineDash([]);
+  if(!low){
+    ctx.beginPath();
+    for(let i=0;i<(diveQuality.light?14:54);i++){
+      const x=i*773%1672,y=940-(i*136+t*38)%940,r=3+i%5;
+      ctx.moveTo(x+r,y);ctx.arc(x,y,r,0,tau);
+    }
+    ctx.strokeStyle='#9fffff66';ctx.lineWidth=2;ctx.stroke();
+  }
+  ctx.restore();
+}
+function layerEnemy(e){
+  const deep=e.z<0,below=game.dive.below;
+  if(!below&&!deep&&!(e.reveal&&War.contact(e)))return enemy(e);
+  ctx.save();
+  if(below&&!deep){
+    ctx.globalAlpha=.5;
+    if(e.lane!=null){
+      const p=e.route[Math.max(0,Math.floor(e.s)-110)];
+      line([p,e],'#ffe495',8);
+    }
+  }
+  if(!below&&deep){
+    const r=e.size*(.4+.17*(reduced?0:game.clock%1));
+    ellipse(e.x,e.y,r,r*.35,'#00305855','#a8ffff',4);
+    if(e.hidden){
+      textAt(e.kind===22?'巨兽 ↓':'潜艇 ↓',e.x,e.y-12,22,'#aaffff');
+      ctx.restore();return;
+    }
+  }
+  enemy(e);
+  if(e.reveal&&War.contact(e))
+    ellipse(e.x,e.y,e.size*.55,e.size*.2,null,'#82ffb2',4);
+  ctx.restore();
 }

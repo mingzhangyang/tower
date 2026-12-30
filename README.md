@@ -1,10 +1,26 @@
-# 潮汐防线 · V15 大航海时代
+# 潮汐防线 · V16.1 深海觉醒
 
 [V13.1 在线试玩 · 禁忌之门](https://tidewatch-abyss-131.wenjuan-bu-0596.chatgpt.site/?map=forbidden)　·　[迷雾女王](https://tidewatch-abyss-131.wenjuan-bu-0596.chatgpt.site/?trial=queen)　·　[沉海暴君](https://tidewatch-abyss-131.wenjuan-bu-0596.chatgpt.site/?trial=tyrant)　·　[深渊意志](https://tidewatch-abyss-131.wenjuan-bu-0596.chatgpt.site/?trial=will)　·　[版本记录](CHANGELOG.md)　·　[开发路线图](ROADMAP.md)
 
+## V16.1 · 水下性能优化
+
+水下视角复用海底背景，跳过海面反光、飞鸟和天气装饰。持续低帧率时，游戏会暂时降低水下画布分辨率和气泡数量。帧率稳定恢复或上浮时自动还原。战斗速度、声呐冷却和触控坐标保持不变。沿用 V16 存档。
+
+详见[画质说明](PLAYING.md#水下画质)和[性能对照与验收记录](qa/verification-v16.1.md)。
+
+## V16 · 深海觉醒
+
+运行 `python -m http.server 3000`，打开[沉星巨兽试炼](http://localhost:3000/?trial=leviathan)，或从母港「选择海域」进入「沉星巨兽」。运行 `python pack.py Tidewatch-16.1.html` 可生成单文件离线版。上方公开试玩仍是 V13.1。
+
+- 在[断潮群岛](http://localhost:3000/?map=strait)、天灾方舟和沉星巨兽试炼，点左上角「下潜」查看水下航迹，点「上浮」返回。战斗不会暂停。水面上的涟漪标出潜伏目标。
+- 巨兽深潜时加速。鱼雷可继续追踪，点「声呐」能让炮塔和英雄锁定它。初始赤日号即可挑战。
+- 巨兽试炼里，下潜可见潮钟、星镜和沉锚。每座遗迹每场只能用一次。留一座应对下一轮深潜。
+
+详见[遗迹与跨层索敌](PLAYING.md#沉星巨兽)和[V16 验收记录](qa/verification-v16.md)。
+
 ## V15 · 双潮海峡
 
-运行 `python -m http.server 3000`，打开[本地母港](http://localhost:3000/) 的「世界海图」。也可运行 `python pack.py Tidewatch-15.html` 生成单文件离线版。上方公开试玩仍是 V13.1。
+从[本地母港](http://localhost:3000/) 进入「世界海图」。
 
 1. 沿金色航道选港，再点「航行」。北线经雪帆湾和霜岩堡，南线经珊瑚滩和雷鸣礁。两条航路都能到达星落港，首次取得该港使用权可领 **36 星砂**。
 2. 在第一港用 2 补给完成委托，到同势力第二港免费结盟并补满物资。也可以攻占港口。开战前查看战败风险，提前派卫队保护要港。
@@ -58,23 +74,27 @@
 
 ## 存档与开发
 
-V15 优先读取 `tidewatch.v15.base`。首次运行从 `tidewatch.v14.base`、`tidewatch.v13.base` 或 V12 至 V6 兼容档复制，保留原键。母港沿用 V12 结构，用 `waters` 保存海图、`armory` 保存装备，战局单独保存开战配装。请用 V15 导入带海图的 JSON，旧客户端会忽略新字段。远征、研究、历史、结算流水独立写入 `tidewatch.v13.sea`。母港航海日志导出的 JSON 包含两部分。导入较旧远征档时保留当地已结算流水。仅支持本地单标签页游玩，无跨设备防作弊。离线文件与网页的存储空间通常不同，迁移请用 JSON。
+V16 优先读取 `tidewatch.v16.base`。首次运行从 `tidewatch.v15.base`、`tidewatch.v14.base`、`tidewatch.v13.base` 或 V12 至 V6 兼容档复制，保留原键。母港沿用 V12 结构，用 `waters` 保存海图、`armory` 保存装备，战局单独保存开战配装。视角、声呐冷却和遗迹记录保存在战局的 `dive` 字段。带巨兽试炼的 JSON 请用 V16 或后续兼容版本导入。远征、研究、历史、结算流水独立写入 `tidewatch.v13.sea`。母港航海日志导出的 JSON 包含两部分。导入较旧远征档时保留当地已结算流水。仅支持本地单标签页游玩，无跨设备防作弊。离线文件与网页的存储空间通常不同，迁移请用 JSON。
 
 `waters.js` 管理航路、势力和港口，`waters-ui.js` 渲染海图。`forbidden.js` 负责种子流和路线，`pact.js` 管理构筑，`depths.js` 处理交易和故事，`deep-battle.js` 扩展原战斗引擎，`archive.js` 恢复快照和结算，`forbidden-ui.js` 管理界面。保持经典脚本加载顺序，新增脚本须同步维护 `pack.py`。
 
 ```sh
-node --test test.js twins.test.js war.test.js forbidden.test.js polish.test.js armory.test.js waters.test.js
+node --test test.js twins.test.js war.test.js forbidden.test.js polish.test.js armory.test.js waters.test.js dive.test.js
 node forbidden-balance.js
 node abyss-matrix.js > encounters.csv
-python pack.py Tidewatch-15.html
+python pack.py Tidewatch-16.1.html
 python -m http.server 3000
 # 在另一终端运行，需要 Chromium 和 Playwright
+python dive_smoke.py
 python waters_smoke.py
 python armory_smoke.py
 python forbidden_smoke.py
 python forbidden_run.py
 python forbidden_perf.py
 python polish_smoke.py
+# 其他回归结束后单独运行。脚本自带本机服务。
+python dive_perf.py
+python dive_perf.py --mobile
 ```
 
 ## V12 海陆空战争
@@ -244,16 +264,17 @@ python3 war_smoke.py
 
 在设置、暂停菜单或英雄港湾打开「航海日志」。熟练度按每位英雄成功守住的波数累计，战役与试炼都计入。日志还保留试炼胜利、收集过的赐福、每张地图的最佳波次和通关生命。通关获一星，灯塔剩余生命至少 10 点获两星，满血获三星。
 
-- 自动存档使用当前浏览器的 localStorage，当前键名为 `tidewatch.v15.base`，兼容旧档，详见[存档与开发](#存档与开发)。远征路径、雷印目标与落雷倒计时、星门倒计时、精英状态、星核和星炉等级都能恢复。待选遗物、重抽状态、临时效果和共鸣计时都随局保存。战斗中约每 1.5 秒保存，也会在暂停、切换地图及离开页面时保存。战斗读档后先暂停，赐福三选一会保留原选项。重新开始只重置当前这一局。
+- 自动存档使用当前浏览器的 localStorage，当前键名为 `tidewatch.v16.base`，兼容旧档，详见[存档与开发](#存档与开发)。远征路径、雷印目标与落雷倒计时、星门倒计时、精英状态、星核和星炉等级都能恢复。待选遗物、重抽状态、临时效果和共鸣计时都随局保存。战斗中约每 1.5 秒保存，也会在暂停、切换地图及离开页面时保存。战斗读档后先暂停，赐福三选一会保留原选项。重新开始只重置当前这一局。
 - 开启无痕模式、禁用网站存储、清理浏览器数据、更换网址或移动离线文件都可能影响读档。换设备或从预览版切换到离线版时，请先在日志中导出 JSON，再在新环境导入。导入经过校验和确认后覆盖所有本地记录。浏览器无法写入时仍可手动导出。
 - 局内等级与专精随本局保存。开启新战役时从 1 级开始，解锁、熟练度和通关记录保留。
 
 ## 选择海域
 
-新存档从母港开始，已有存档会回到上次所在海域。备战时点右下角「换地图」，或在战斗中按 M、打开暂停菜单里的「地图与试炼」，可选择一场分岔远征、一场无尽挑战、三场十波战役和六场首领试炼。每个海域和每项试炼都能分别保留一局进度，切回时继续原局。
+新存档从母港开始，已有存档会回到上次所在海域。备战时点右下角「换地图」，或在战斗中按 M、打开暂停菜单里的「地图与试炼」，可选择一场分岔远征、一场无尽挑战、三场十波战役和七场首领试炼。每个海域和每项试炼都能分别保留一局进度，切回时继续原局。
 
 | 海域 | 低潮 | 满潮 | 首领 |
 | --- | --- | --- | --- |
+| 断潮群岛 | 珊瑚滩 | 瀑布岭，内湾开放 | 第 10 波天灾方舟，另有沉星巨兽独立试炼 |
 | 星渊环港 | 月影道 | 极光道 | 每五波一位，海妖、鲸将、蟹皇轮换 |
 | 熔潮环礁 | 南火道，火脉附加 3 秒炮火印记 | 北泉道，冷泉附加 3 秒潮湿 | 第 5 波破浪鲸将，第 10 波熔甲蟹皇 |
 | 灯塔岛 | 石桥抄近路 | 石桥淹没，绕行山路 | 第 10 波深海霸主 |
@@ -262,14 +283,15 @@ python3 war_smoke.py
 
 ## 首领与试炼
 
-试炼直接从首领所在的波次开始。预置炮塔可以移动、升级和出售，开战前可用初始金币补防。消灭首领并守住这一波即可获胜。试炼中放走首领会立即失败。
+沉星巨兽有独立编队，其余试炼直接从首领所在的波次开始。预置炮塔可以移动、升级和出售，开战前可用初始金币补防。消灭首领并守住这一波即可获胜。试炼中放走首领会立即失败。
 
+- **沉星巨兽**深潜时加速。用鱼雷塔跨层追踪，适时启用声呐和[海底遗迹](PLAYING.md#海底遗迹)。
 - **噬星海妖**会停下蓄力 2.8 秒，沿紫色虚线跃迁到星门。点星门或把英雄头像拖到门上，英雄落地即可封门并眩晕海妖。英雄正在休整时，按 **Q** 用怒潮打断。海妖撞上灯塔会扣除 20 点生命。
 - **破浪鲸将**在冲刺前蓄力 1.8 秒，地面蓝线标出冲刺方向。蓄力时鲸将会潮湿，用冰环冰封它，或用电索眩晕、怒潮击退来打断。试炼可在北泉道内侧的空台补一座毒弩塔。战役中若鲸将抵达灯塔，会扣除 12 点生命。
 - **熔甲蟹皇**在干燥时减伤 32%，潮湿会使熔甲失效。落星会锁定一座塔台，2.3 秒后封锁该塔台 3.5 秒。把炮塔拖离被标记的塔台，或在蓄力时按 Q 打断。生命降到一半时永久脱甲，后续落星最多同时锁定两座塔台。试炼可把金币留给南火道后半段的猎王重弩。
 - **深海霸主**抵抗减速，撞上灯塔会扣除 20 点生命。在灯塔前的石台补一座聚能雷晶，配合潮湿和电索集中输出。
 
-在网址后加 `?map=expedition`、`?map=abyss`、`?map=isle`、`?map=caldera` 可直达远征、无尽深渊和原有两场战役。用 `?trial=dragon`、`?trial=abyss`、`?trial=whale`、`?trial=crab`、`?trial=captain` 可直达对应的首领试炼。直达链接会读取对应进度。
+在网址后加 `?map=expedition`、`?map=abyss`、`?map=isle`、`?map=caldera` 可直达远征、无尽深渊和原有两场战役。用 `?map=strait` 进入断潮群岛。用 `?trial=leviathan`、`?trial=ark`、`?trial=dragon`、`?trial=abyss`、`?trial=whale`、`?trial=crab`、`?trial=captain` 可直达对应的首领试炼。直达链接会读取对应进度。
 
 ## 战斗动画与反馈
 
