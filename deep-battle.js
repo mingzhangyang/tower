@@ -155,7 +155,7 @@ const DeepBattle=(()=>{
    this.damage(e,e.max*.04,'echo')
   }
   absorb(e,i){
-   e.brand=i
+   e.absorbed=i
    this.emit('absorb',e,i)
    const spawn=k=>{if(this.enemies.length<50)this.spawnEnemy(k,1.1)}
    const pad=()=>this.pads[F.roll(this.r,'boss',8)]

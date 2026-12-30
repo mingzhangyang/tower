@@ -192,7 +192,7 @@ function gunArt(t){
 }
 function warOverlay(){
   for(const e of game.enemies)if(e.unload>0){
-    const p=War.landing({tide:{high:e.berth}},e.id%2);
+    const p=War.landing({stage:game.stage,tide:{high:e.berth}},e.id%2);
     line([e,p],'#ffce52',5);
     textAt('登陆 '+e.unload.toFixed(1),p.x,p.y-33,24,'#fff287');
   }
@@ -298,7 +298,7 @@ function warIntel(){
 }
 function warChart(c){
   const v=c.getContext('2d');
-  v.scale(c.width/1672,c.height/941);v.drawImage(sprites.strait,0,0);
+  v.scale(c.width/1672,c.height/941);v.drawImage(game.r?sprites['realm'+game.chapter]:sprites.strait,0,0,1672,941);
   const path=(road,color,dash)=>{
     v.beginPath();v.setLineDash(dash);
     for(let i=0;i<road.length;i+=6)v.lineTo(road[i].x,road[i].y);
