@@ -4,7 +4,7 @@ const sprites={};
 const artURL=id=>window.inlineArt?.[id] || 'assets/'+id+'.webp';
 function loadArt(){
   const variants=branches.flatMap((row,type)=>row.map((_,branch)=>towerIcon({type,branch})));
-  return Promise.all([...bonds.map(d=>"bond"+d.id),...relics.map(r=>'r'+r.id),...roster.flatMap((_,i)=>['h'+i,'k'+i]),...variants,'bases',...Array.from({length:7},(_,i)=>'mount'+i),'strait','ship0','ship1','ship2','ship3','t4','t5','isle','caldera','abyss','storm','inlet',...Array.from({length:beasts.length},(_,i)=>'e'+i),'t0','t1','t2','t3','i0','i1','i2','i3'].map(id=>{
+  return Promise.all([...bonds.map(d=>"bond"+d.id),...relics.map(r=>'r'+r.id),...roster.flatMap((_,i)=>['h'+i,'k'+i]),...variants,'lord0','lord1','lord2','realm0','realm1','realm2','pacts','bases',...Array.from({length:7},(_,i)=>'mount'+i),'strait','ship0','ship1','ship2','ship3','t4','t5','isle','caldera','abyss','storm','inlet',...Array.from({length:beasts.length},(_,i)=>'e'+i),'t0','t1','t2','t3','i0','i1','i2','i3'].map(id=>{
     const img=sprites[id]=new Image();
     img.src=artURL(id);return img.decode();
   }));
@@ -293,7 +293,7 @@ function enemy(e){
   if(kind===6||kind===7)bossAura(e);
   if(kind===12)glow(x,y-82,134,e.cast?'#ffcd55ce':'#156dffb8');
   else if(kind>=8&&kind<=11)drawDeepEnemy(e);
-  if(kind>=13)drawWarUnit(e);else drawBody(e);
+  if(game.r&&(kind===21||e.illusion))Sea.lord(e);else if(kind>=13)drawWarUnit(e);else drawBody(e);
   if(game.tide.high&&onBridge(e)){
     const r=w*.43;
     ellipse(x,y,r,w*.105,'#00c8e4ae','#dbffff',3);
@@ -448,8 +448,8 @@ function render(dt){
   ctx.save();
   duetFocus();camera();
   shake=Math.max(0,shake-dt*35);
-  scenery();
-  if(game.ship)drawStrait();else if(game.stage.id==='isle')drawInlet();else if(game.stage===abyss)drawAbyss();else drawCaldera();
+  if(game.r)Sea.terrain();else scenery();
+  if(game.r){}else if(game.ship)drawStrait();else if(game.stage.id==='isle')drawInlet();else if(game.stage===abyss)drawAbyss();else drawCaldera();
   drawRaft();
   trail();
   const focus=drag?.active?hover:selected!==null?selected:hover;
@@ -492,7 +492,7 @@ function render(dt){
     turret(hover===null?drag.pos:game.pads[hover],drag.slot!=null?game.slots[drag.slot]:newTower(buy),true)
   }else if(buy!==null&&hover!==null&&!game.slots[hover])turret(game.pads[hover],newTower(buy),true);
   drawDuet(true);
-  game.shots.forEach(shot);warOverlay();
+  game.shots.forEach(shot);warOverlay();if(game.r)Sea.overlay();
   const rate=game.state==='fight'?Math.sqrt(speed):1;
   fx=fx.filter(f=>(f.time+=dt*rate)<f.ttl);
   // Text stays legible above flashes and projectiles.

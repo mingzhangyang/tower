@@ -824,7 +824,7 @@ class Battle{
         this.choices=[];
         while(this.choices.length<3)this.choices.push(choices.splice(Math.floor(Math.random()*choices.length),1)[0]);
       }
-      this.voyage?.arrive(this);
+      if(!this.limit)this.voyage?.arrive(this);else this.voyage.resetWave();
       this.emit('clear',reward);
     }
   }

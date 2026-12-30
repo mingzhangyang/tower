@@ -24,7 +24,7 @@ function fleetPanel(view){
   let body='';
   if(home){
     const resume=finished()?'查看战报':game.atSea?'远征海图':game.state==='fight'?'继续战斗':game.locationName;
-    body=action('journal','<img src="'+artURL('port0')+'" alt=""><strong>航海日志</strong>','station beacon')+
+    body=action('forbidden','<i></i><strong>禁忌之门</strong>','deepGate')+action('deepLab','深渊研究所','deepLab')+action('journal','<img src="'+artURL('port0')+'" alt=""><strong>航海日志</strong>','station beacon')+
       action('research','<img src="'+artURL('port2')+'" alt=""><strong>潮汐研究所　'+f.tech.reduce((a,b)=>a+b,0)+'/24</strong>','station lab')+
       action('dockyard','<i></i>'+fleetImage(id)+'<strong>旗舰船坞　›</strong>','station moored')+
       '<div class="fleetBar"><div><b>'+ship[0]+'　Lv.'+f.levels[id]+'</b>　'+ship[1]+'<small>'+ship[2](f.levels[id])+'</small></div>'+

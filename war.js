@@ -190,7 +190,7 @@ function makeWar(sample,dist,boss){
   function reinforce(g,e,k){
     g.spawnEnemy(k,g.formation[2]*.6);
     const v=g.enemies.at(-1);
-    if(k<13)v.route=stage.low;
+    if(k<13)v.route=g.stage.low;
     let best=Infinity;
     for(let j=0;j<v.route.length-120;j+=5){
       const d=dist(e,v.route[j]);

@@ -613,3 +613,49 @@ h1{font-size:44px;margin:0 0 15px;color:#ffdf65;text-shadow:0 4px 0 #7b3a16}
 .brief canvas{position:static;display:block;width:668px;height:376px}
 #boss[data-kind="21"] img{object-fit:contain}
 #boss[data-kind="21"]:not([hidden])~#notify{top:225px;font-size:21px;padding:5px 16px}
+/* The expedition occupies the same logical and rotated viewport as the battle. */
+.deepGate,.deepLab{position:absolute!important;z-index:2;left:38%;top:18%;width:228px;height:165px;border-radius:50%;background:url(assets/door.webp) 0 100%/200% 200%;box-shadow:0 0 46px #c28aff}
+.deepGate i{width:133px;height:133px;border:5px dashed #f2ceff;border-radius:100%;animation:orbit13 12s linear infinite;box-shadow:0 0 26px #9b55ff}
+.deepGate strong,.deepLab{padding:8px 20px;background:#171d43;border:3px solid #e1bc77;border-radius:30px;font-size:26px}
+.deepGate strong{position:absolute;bottom:-24px}
+.deepLab{left:54%;top:21%;height:67px}
+#deep{--gold:#ffd889;position:absolute;inset:0;z-index:15;display:grid;place-items:center;background:linear-gradient(#060f23b8,#060b22df),url(assets/door.webp) 100% 100%/200% 200%;box-shadow:0 0 0 100vw #060d22;font-size:26px;color:#ede9ff;text-align:center}
+#deep.gate13,#deep.shop13{background:linear-gradient(90deg,transparent 18%,#050c22f7 62%),url(assets/door.webp) 0 100%/200% 200%}
+#deep.shop13{background-position:0 0,100% 0}
+#deep.chart13{background:linear-gradient(#05092280,#06091e33,#050c22e8),url(assets/door.webp) 0 0/200% 200%}
+#deep article{width:1510px;max-height:98%;overflow:auto;touch-action:pan-y;padding:14px 24px;scrollbar-width:thin}
+#deep:is(.gate13,.shop13) article{width:970px;margin-left:645px}
+#deep h2{font-size:60px;letter-spacing:9px;color:var(--gold);text-shadow:0 0 27px #c580ee;margin:10px}
+#deep p{font-size:25px;color:#b5e1ef;line-height:1.6;margin:16px 0}
+.drow,.dinfo,#deepBar,.ditem{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:17px;margin:22px auto}
+.dinfo{font-size:24px;letter-spacing:1px;margin:0 auto 10px;color:#ffe5aa}
+#deep button,#deep input,#deep select,#deepBar button,.ditem{border-radius:18px;padding:15px 26px;min-height:71px;background:linear-gradient(145deg,#21365aee,#0b1333f7);font-size:26px;gap:15px;color:white;border:2px solid #957cb8;box-shadow:0 6px 0 #05091e;margin:0}
+#deep select option{color:black}
+#deep button:is(:hover,.active),#deep .prime{border-color:var(--gold);box-shadow:0 0 23px #dbbe8155;background:linear-gradient(#654493,#352454)}
+#deep button:disabled{opacity:.55}
+#deep button.visited{border-color:#83ffcf;opacity:1}
+#deep small{display:block;color:#bdd4e9;font-size:22px;margin-top:7px;font-weight:500}
+#deep .choice,.ditem{width:425px;min-height:185px;animation:rise13 .45s both}
+#deep .trial{flex-direction:column;padding:12px 17px;font-size:23px}
+#deep .trial img{height:168px}
+.sigil{width:86px;height:86px;flex:none;background:url(assets/pacts.webp) 0 0/600% 600%;border-radius:23%;box-shadow:0 0 15px #cfadfc77}
+.q3{color:#ffce66}.q2{color:#db8aff}.q1{color:#73bdff}.q0{color:#71ffb7}
+.story13{margin:auto;width:285px;height:285px;border-radius:36px;background:url(assets/tales.webp) 0 0/500% 400%;box-shadow:0 0 25px #9780ff66}
+#dchart{height:565px;overflow:hidden;touch-action:none}
+#ocean13{position:relative;height:100%;transform-origin:center}
+#ocean13 svg{position:absolute;inset:0;stroke-dasharray:12 9;stroke-width:5;fill:none;animation:dash13 8s linear infinite}
+.islet{position:absolute;translate:-50% -50%}
+#deep .islet button{width:268px;text-align:left;padding:14px 10px;border-radius:27px;min-height:105px}
+#deep .islet small{font-size:18px}
+.islet .sigil{width:60px;height:60px}
+.islet .active{animation:shine13 2s alternate infinite}
+#vessel13{width:132px;position:absolute;translate:-65% -82%;pointer-events:none;transition:all .54s ease;filter:drop-shadow(0 0 18px cyan)}
+#deepBar{position:absolute;z-index:3;top:116px;left:28px;margin:0;font-size:20px;background:#09102dbb;border-radius:20px;gap:8px;padding:3px 10px}
+#deepBar button{padding:6px 12px;min-height:47px;font-size:22px}
+#deepBar .sigil{width:38px;height:38px}
+.dflash{position:absolute;top:22%;left:50%;translate:-50% 0;padding:22px 50px;z-index:20;pointer-events:none;color:#ffe69d;font-size:40px;background:linear-gradient(90deg,transparent,#431f65,#18183a,transparent);animation:rise13 .55s both}
+@keyframes orbit13{to{transform:rotate(360deg)}}
+@keyframes dash13{to{stroke-dashoffset:-210}}
+@keyframes rise13{from{opacity:0;transform:translateY(33px) scale(.85)}}
+@keyframes shine13{to{filter:brightness(1.4) drop-shadow(0 0 14px #76eaea)}}
+.calm *{animation:none!important;transition:none!important}

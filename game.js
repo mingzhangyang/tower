@@ -21,7 +21,7 @@ function unlock(){
 }
 // Short non-musical UI and combat sounds.
 function tone(hz,end,len,vol,wave='sine'){
-  if(!ac||!soundOn)return;
+  if(!ac||!soundOn)return; if(game?.r)vol*=Sea.data().effects;if(!vol)return;
   const t=ac.currentTime,gain=ac.createGain();
   let src;
   if(wave==='noise'){
@@ -87,9 +87,10 @@ function lightning(points,key){
   effect('light',points[0],.23,{points:key==='prism'?points:bolt,color,ends:points.slice(1),prism:key==='prism'});
 }
 function onEvent(name,p,v,detail){
+  if(game.r&&Sea.event(name,p,v))return;
   warEvent(name,p,v,detail);
   if(name==='start'&&game.mate)entrance();
-  if(['start','clear','end','gift'].includes(name))logProgress(name,p);
+  if(['start','clear','end','gift'].includes(name)&&!game.r)logProgress(name,p);
   if(['undertow','warp','seal','healer','mend','crack','boltRun'].includes(name)){abyssEvent(name,p,v);return}
   if(name==='ground'||name==='thunder'){stormEvent(name,p,v);return}
   if(name==='duet'||name==='pulse')return duetEvent(name,p,v);
@@ -254,7 +255,7 @@ function clearSelection(){
 function chooseCard(i){
   const old=buy,slot=selected;
   clearSelection();
-  if(game.gold<towers[i].cost){notify('还差 '+(towers[i].cost-game.gold)+' 金币');return}
+  if(game.gold<game.cost(i)){notify('还差 '+(game.cost(i)-game.gold)+' 金币');return}
   if(slot!==null&&!game.slots[slot]){
     game.build(slot,i);sync();return;
   }
@@ -331,6 +332,7 @@ function tideText(){
   return Math.ceil(t.left)+' 秒后'+(t.high?'退潮':'涨潮');
 }
 function sync(){
+  Sea.hud();
   if(game.state==='ready')saveNow();
   fleetHUD();heroHUD();treasureHUD();depthHUD();
   const boss=game.boss;
@@ -339,7 +341,7 @@ function sync(){
     const bar=$('boss'),status=bar.querySelector('small');
     if(bar.dataset.kind!==String(boss.kind)){
       bar.dataset.kind=boss.kind;
-      bar.querySelector('img').src=artURL('e'+boss.kind);
+      bar.querySelector('img').src=artURL(game.r?'lord'+game.chapter:'e'+boss.kind);
       bar.querySelector('b').textContent=boss.name;
       status.hidden=boss.kind===5;
     }
@@ -364,9 +366,9 @@ function sync(){
   if($('life').textContent!==life)$('life').textContent=life;
   if($('gold').textContent!==gold)$('gold').textContent=gold;
   $('count').textContent=game.wave;
-  $('wave').querySelector('small').textContent=game.depth?' / ∞':' / 10';
+  $('wave').querySelector('small').textContent=game.limit?' / '+game.limit:game.depth?' / ∞':' / 10';
   Array.from($('segments').children).forEach((el,i)=>el.classList.toggle('done',i<(game.depth?(game.wave-1)%5+1:game.wave)));
-  Array.from($('deck').children).forEach((el,i)=>el.classList.toggle('poor',game.gold<towers[i].cost));
+  Array.from($('deck').children).forEach((el,i)=>el.classList.toggle('poor',game.gold<game.cost(i)));
   const active=game.state==='fight';
   $('launch').hidden=game.state!=='ready';$('progress').hidden=!active;
   $('maps').hidden=$('launch').hidden;
@@ -404,11 +406,12 @@ function reset(map=game?.expedition?'expedition':game?.stage.id||'caldera',trial
   else if(trial)notify(beasts[trial].name+' · '+beasts[trial].tip,4700);
 }
 function prepareScene(){
+  delete $('boss').dataset.kind;Array.from($('deck').children).forEach((el,i)=>el.querySelector('em').innerHTML=coin+game.cost(i));
   const trial=game.trial;
   $('game').classList.toggle('caldera',game.stage.id==='caldera');
   $('game').classList.toggle('deep',game.stage===abyss);
   $('mode').textContent=game.expedition?'远征':game.depth?'无尽':trial?'试炼':'波次';
-  $('segments').innerHTML='<i></i>'.repeat(game.depth?5:10);
+  $('segments').innerHTML='<i></i>'.repeat(game.limit||(game.depth?5:10));
   $('maps').querySelector('small').textContent=game.expedition?'航线':'换地图';
   $('maps').querySelector('span').textContent=game.expedition?.current?.name||(trial?beasts[trial].name:game.stage.name);
   $('water').style.backgroundImage='url("'+artURL(game.arena)+'")';
@@ -475,6 +478,7 @@ function selectGame(map,trial=0){
   loadSlot(trial?'trial'+trial:map);
 }
 function bossStatus(e){
+  if(game.r)return game.chapter===2?['','深渊化身','吞噬契约','世界崩塌'][e.phase]:game.chapter?'点选手臂 · 打断增援与封塔':'英雄施法驱雾';
   if(e.kind===21)return phaseNames[e.phase]+' · '+(e.phase===3?'点选推进器减速':(e.phase===1?'舰炮 ':'激光 ')+Math.max(0,e.warn>0?e.warn:e.cd).toFixed(1)+' 秒 · 点选部件');
   if(e.kind===12)return e.cast?'落雷 '+e.cast.left.toFixed(1)+' 秒 · 拖塔或依次点 Ⅰ 和 Ⅱ':e.stun?'龙王已眩晕':'电索冷却时也可引雷反击';
   if(e.kind===8)return e.cast?'跃迁 '+e.cast.left.toFixed(1)+' 秒 · 点星门派英雄，或用怒潮':e.stun?'海妖已被眩晕':'警惕星门跃迁';
@@ -501,6 +505,7 @@ function routeMiniature(v,high){
   }
 }
 function show(which){
+  if(game.r&&['maps','home','settings','pause','journal','restart'].includes(which))return Sea.open('bag');
   if(!which&&game.atSea&&game.state==='ready')which='chart';
   if(which==='chart'&&modal!=='chart')portFocus=defaultPort();
   if(game.ship&&which==='forecast')which='intel';
@@ -633,6 +638,7 @@ function show(which){
 }
 $('dialog').onclick=e=>{
   const val=e.target.closest('button')?.dataset.act;
+  if(val==='forbidden'||val==='deepLab')return Sea.open(val==='deepLab'?'lab':'gate');
   if(!val)return;
   if(val==='music')musicOn=!musicOn;
   if(val==='sfx')soundOn=!soundOn;
@@ -712,7 +718,7 @@ window.addEventListener('pointermove',e=>{
   if(drag&&e.pointerId===drag.id){
     if(!drag.active&&dist(p,drag.from)>16){
       if(drag.card!=null){
-        if(game.gold<towers[drag.card].cost){drag=null;notify('金币不足');return}
+        if(game.gold<game.cost(drag.card)){drag=null;notify('金币不足');return}
         buy=drag.card;
       }else if(!drag.hero&&!game.slots[drag.slot])return;
       drag.active=true;selected=null;
@@ -797,6 +803,7 @@ $('forecast').onclick=()=>show('forecast');
 $('wave').onclick=()=>show('intel');
 $('settings').onclick=()=>show('settings');
 window.addEventListener('keydown',e=>{
+  if(modal==='forbidden')return;
   if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
   unlock();
   if(e.code==='Space')e.preventDefault();
@@ -874,4 +881,5 @@ resize();
 loadSlot(trialId?'trial'+trialId:['strait','isle','caldera','abyss','expedition'].includes(entry.get('map'))?entry.get('map'):journal.last);
 if(!trialId&&!entry.has('map')&&(!modal||modal==='chart'))show('home');
 const artReady=loadArt();
+Sea.boot(entry);
 artReady.then(()=>{render(0);requestAnimationFrame(frame)});

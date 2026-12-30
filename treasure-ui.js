@@ -15,6 +15,7 @@ function treasureHUD(){
   button.title=(v.wind?winds[v.wind].join(' · '):'遗物与奇遇')+' (R)';
 }
 function openTreasure(auto=false){
+  if(game.r)return Sea.open('bag');
   clearSelection();
   sailAfterPick=auto;
   inspected=game.voyage.owned[0]??0;

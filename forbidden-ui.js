@@ -1,0 +1,314 @@
+const Sea=(()=>{
+ const F=Forbidden,P=Pact,D=Depths,A=Archive,key='tidewatch.v13.sea'
+ let a=A.fresh(),trial,page,zoom=1,dx=0,dy=0,notice='',failed=false
+ try{const raw=localStorage.getItem(key);if(raw)a=A.decode(JSON.parse(raw))}catch{failed=true}
+ const root=document.createElement('section'),bar=document.createElement('div')
+ root.id='deep';bar.id='deepBar';root.hidden=bar.hidden=true
+ $('game').append(root,bar)
+ const current=()=>trial||a.run
+ const tracks=['assets/sea0.mp3','assets/sea1.mp3','assets/sea2.mp3']
+ const threats=['甲壳步兵','装甲舰群','高空突袭','祭司与雷鳗']
+ const studies=['海蛇入池','初始三选一','商店八折','海币 +80','第四种抉择','远航预览','重抽 +1','金帆外观']
+ const btn=(act,label,cls='',off=false)=>'<button data-do="'+act+'" class="'+cls+'" '+(off?'disabled':'')+'>'+label+'</button>'
+ const icon=i=>'<i class="sigil" style="background-position:'+i%6*20+'% '+Math.floor(i/6)*20+'%"></i>'
+ const relic=i=>icon(i+12)+'<span class="q'+P.grade(i)+'">'+P.relics[i][0]+'<small>'+P.relics[i][1]+'</small></span>'
+ const pact=(r,i)=>icon(i)+'<span>'+P.contracts[i][0]+' · '+P.contracts[i][1]+'<small>'+(P.has(r,i)&&!P.bad(r,i)?'已觉醒':P.contracts[i][2]+' ／ '+P.contracts[i][3]+' '+(r.curses[i]||0)+' / '+P.contracts[i][4])+'</small></span>'
+ const row=(...s)=>'<div class="drow">'+s.join('')+'</div>'
+ const head=(name,desc='')=>'<h2>'+name+'</h2><p>'+desc+'</p>'
+ const chapter=r=>Math.floor((r.path.length-1)/4)
+ function save(){
+  if(game?.r&&!trial&&a.run===game.r&&a.run.phase==='battle')a.run.field=A.snapshot(game)
+  if(failed)return
+  try{localStorage.setItem(key,JSON.stringify(a))}catch{failed=true}
+ }
+ function restore(b){
+  // A backup cannot roll back the local settlement ledger.
+  if(a.paid.length&&a.paid.some(id=>!b.paid.includes(id))){
+   if(!a.run&&b.run&&!a.paid.includes(b.run.id))a.run=b.run
+  }else a=b
+  failed=false;save()
+ }
+ function start(seed,d,daily=false,boss=-1){
+  const fixed=daily||boss>=0,r=F.create(seed,d,fixed?[]:a.tech.slice())
+  r.id=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
+  r.daily=daily;r.team=fixed?[0,1]:journal.lineup.slice()
+  r.fleet=fixed?Fleet.fresh():{...journal.fleet,tech:journal.fleet.tech.map(n=>Math.min(n,2)),levels:journal.fleet.levels.map(n=>Math.min(n,2))}
+  r.legacy=F.sample(r,'legacy',Array.from({length:12},(_,i)=>i),2)
+  r.reward=P.pool(r,r.tech.includes(1)?3:1,3);r.phase='initial'
+  if(boss>=0){
+   trial=r;r.trial=true;r.path=Array(4*(boss+1)).fill(0);r.node=r.map[r.path.length-1][0];r.phase='prepare'
+   P.give(r,0);P.give(r,3);P.sign(r,4);P.sign(r,5);return fight(r)
+  }
+  a.run=r;open()
+ }
+ function fight(r){
+  root.hidden=true;clearSelection();speed=1;$('speed').querySelector('span').textContent='1×'
+  r.phase='battle';game=A.resume(r,r.field,onEvent);music.src=tracks[game.chapter];music.volume=a.volume
+  prepareScene();save()
+ }
+ function home(){
+  save();trial=null;root.hidden=true;bar.hidden=true
+  if(game.r){music.src='assets/theme.mp3';music.volume=.26;loadSlot(journal.last)}
+  show('home')
+ }
+ function gate(){
+  const r=a.run,last=a.history[0]
+  return head('禁忌海域','第十三卷　／　无灯之海　 ·　九场防御，三次抉择')+
+   (r?row(btn('resume','继续航程　›　'+r.seed+' · '+r.path.length+'/12','prime'),btn('abandon','放弃并结算一半')):
+   row('<input id="seed13" maxlength="40" placeholder="自定义种子 · 留空随机">','<select id="risk13">'+Array.from({length:a.danger},(_,i)=>'<option value="'+(i+1)+'">危险 '+(i+1)+'</option>').join('')+'</select>',btn('new','开启远征','prime'))+
+   row(btn('daily','每日挑战 · UTC'),last?btn('again','重试上次种子'):''))+
+   row(...F.bosses.map((b,i)=>btn('trial:'+i,'<img src="'+artURL('lord'+i)+'">'+b+' · 试炼','trial')))+
+   row(btn('lab','深渊研究所 · ◆ '+a.crystals),btn('home','返回母港'))
+ }
+ function lab(){
+  return head('深渊研究所','永久结晶 ◆ '+a.crystals+'　／　最佳章节 '+a.best+'　／　通关 '+a.wins+'　／　最高危险 '+a.highest)+
+   row(...studies.map((s,i)=>btn('study:'+i,s+(a.tech.includes(i)?' ✓':' · 6 ◆'),'',a.tech.includes(i)||a.crystals<6)),
+    btn('hard','危险 '+Math.min(10,a.danger+1)+' · 通关当前等级后 10 ◆','',a.danger>=10||a.highest<a.danger||a.crystals<10))+
+   '<p>击败　'+a.lords.map(i=>F.bosses[i]).join('　')+'　净化　'+a.pure.map(i=>P.contracts[i][0]).join('　')+'</p><p>联动　'+a.seen.map(i=>P.combos[i][0]).join('　')+'</p>'+
+   (a.bestTeam?'<p>最佳　'+a.bestTeam.team.map(i=>roster[i].name).join(' + ')+' · '+Fleet.ships[a.bestTeam.ship][0]+' · '+a.bestTeam.bag.map(i=>P.relics[i][0]).join(' / ')+'</p>':'')+
+   row(btn('gate','返回禁忌之门'),btn('history','航程记录'),btn('collection','收藏 '+a.found.length+'/24'))
+ }
+ function chart(r){
+  const z=r.path.length,c=Math.floor(z/4),allowed=F.choices(r)
+  const pos=(i,j)=>[176+(i%4)*355,295+(j-(r.map[i].length-1)/2)*190]
+  let lines='',points=''
+  for(let i=c*4;i<c*4+4;i++)r.map[i].forEach((n,j)=>{
+   const [x,y]=pos(i,j),done=r.path[i]===j,on=i===z&&allowed.includes(j),fog=i>z+(r.tech.includes(5)?2:1)
+   if(i%4!==3)for(const k of n.next){
+    const [u,v]=pos(i+1,k)
+    lines+='<path d="M'+x+' '+y+' Q'+(x+165)+' '+(y-60)+' '+u+' '+v+'" stroke="'+(done||on?'#eec76e':'#8598bc77')+'"/>'
+   }
+   const detail=n.type<3?threats[n.threat]+' · '+['遗物','双倍风险','传奇'][n.type]:['寻宝','契约','补给','修复','抉择','异变','合成'][n.type-3]
+   points+='<div class="islet" style="left:'+x+'px;top:'+y+'px">'+btn('go:'+j,fog?'迷雾':icon([17,3,19,31,0,20,32,2,10,13][n.type])+'<span>'+(n.type===2?F.bosses[c]:F.types[n.type])+'<small>'+detail+'</small></span>',on?'active':done?'visited':'',!on)+'</div>'
+  })
+  const [x,y]=z%4?pos(z-1,r.path[z-1]):[60,290]
+  return '<div id="dchart"><div id="ocean13"><svg width="1450" height="590">'+lines+'</svg>'+points+'<img id="vessel13" style="left:'+x+'px;top:'+(y-40)+'px" src="'+artURL('ship'+r.fleet.active)+'"></div></div>'+
+   row('<b>第 '+(c+1)+' 章　'+F.chapters[c]+'</b>',btn('minus','−'),btn('plus','＋'),btn('copy','复制 '+r.seed),btn('bag','背包 · '+r.bag.length),btn('home','母港'))
+ }
+ function inventory(r,forge=false){
+  return row(...r.bag.map(i=>'<div class="ditem">'+relic(i)+(r.levels[i]?' ✦':'')+(forge?row(btn('break:'+i,'分解'),btn('upgrade:'+i,'强化'),btn('merge:'+i,'合成'),i===22?btn('special:22','铸凤凰'):''):'')+'</div>'))+
+   row(...Object.keys(r.curses).map(i=>'<div class="ditem">'+pact(r,+i)+'</div>'))+
+   '<p>'+r.links.map(i=>P.combos[i][0]+' · '+P.combos[i][3]).join('　')+'</p>'
+ }
+ function encounter(r){
+  const n=r.node,e=n.event,t=D.tales[e],q=n.type
+  const leave=btn('leave','离港 ›','prime')
+  if(q===5)return head('深海收藏家','面具背后传来齿轮转动声。海币仅在本次航程有效。')+
+   row(...[...n.goods.map(relic),'修复 5 生命','净化首份契约','下战塔伤 +20%','下战英雄 +40%','传奇宝箱','遗物重抽 +1'].map((s,i)=>btn('buy:'+i,s+'　'+D.price(r,i),'',n.sold.includes(i))))+
+   row(btn('refresh','刷新遗物 · 25 海币 × '+n.refresh),btn('forge','遗物熔炉'),leave)
+  if(q===9)return furnace(r)
+  return '<div class="story13" style="background-position:'+e%5*25+'% '+Math.floor(e/5)*100/3+'%"></div>'+
+   head(F.types[q]+' · '+t[0],t[1])+row(btn('story:0',t[2]+' · 修复 '+(q===6?8:3)+'，开通航线，下章 +150'),
+    btn('story:1',t[3]+' · 海币 +'+(100+3*e)+'，下战空袭'),btn('story:2',t[4]+' · 生命 −'+(2+e%3)+'，传奇，终战撕裂','prime'),
+    r.tech.includes(4)?btn('story:3','打捞 · 4 碎片'):'')+(q===4?row(...n.offers.map(i=>btn('altar:'+i,pact(r,i)))):'')
+ }
+ function furnace(r){
+  return head('遗物熔炉','碎片 '+r.shards+'　／　两片刻印一件遗物，全塔 +4%　／　同阶三合一　／　陨铁 + 4 碎片 → 凤凰羽')+
+   inventory(r,true)+row(btn('back',r.node.type===9?'离港':'返回商店','prime'))
+ }
+ function prepare(r){
+  const c=chapter(r),n=r.node
+  return head((n.type===2?F.bosses[c]:F.types[n.type])+' · '+threats[n.threat],['英雄施法驱散移动雾障','涨潮淹没南路，舰船转向内湾','敌军通过裂隙跃迁，战中可逆转'][c]+'　／　可签一份契约，最多三份未净化')+
+   (!n.signed?row(...n.offers.map(i=>btn('sign:'+i,pact(r,i),'choice',P.active(r).length>=3))):row(pact(r,n.signed-1)))+
+   '<p>终战吸收　'+(P.active(r).map(i=>P.contracts[i][5]).join(' · ')||'无')+'　／　每份觉醒令终战易伤 9%</p>'+
+   row(...P.active(r).map(i=>btn('wash:'+i,'净化 '+P.contracts[i][0]+' · 100 海币','',r.cash<100)))+
+   row(r.die!=null?btn('dice','命运 · '+['强攻','远望','急速'][r.die]+' ／ 重投','',n.rolled):'',btn('bag','查看背包'),btn('fight','部署防线 ›','prime'))
+ }
+ function panel(r){
+  if(page==='gate')return gate()
+  if(page==='lab')return lab()
+  if(page==='collection')return head('遗物收藏')+row(btn('lab','返回研究所'))+row(...a.found.map(i=>'<div class="ditem">'+relic(i)+'</div>'))
+  if(page==='history')return head('航程记录')+row(btn('lab','返回研究所'))+a.history.map(h=>'<p>'+h.seed+' · 危险 '+h.d+' · 击杀 '+h.kills+' · ◆ '+h.gain+'</p>').join('')
+  if(page==='result')return head(notice)+row(btn('gate','禁忌之门'),btn('home','返回母港'))
+  if(page==='forge')return furnace(r)
+  if(page==='bag')return head('远征背包 · '+r.bag.length+' / 9','旧世共鸣　'+r.legacy.map(i=>relics[i].name).join(' + ')+'　／　碎片 '+r.shards)+
+   row(btn('resume','继续','prime'),btn('home','保存并返回母港'),btn('reduce',reduced?'精简动态':'完整动态'),'音乐 <input type="range" id="volume" value="'+100*a.volume+'">','音效 <input type="range" id="effects" value="'+100*a.effects+'">')+inventory(r)
+  switch(r.phase){
+   case 'map':return chart(r)
+   case 'initial':case 'reward':return head(r.phase==='initial'?'启航 · 传奇信物':'战利品 · 选取一件','装备上限 9 件 · 满载时可选择折现')+
+    row(...r.reward.map(i=>btn('take:'+i,relic(i),'choice',r.bag.length>=9)))+
+    row(btn('reroll','重抽 × '+r.rerolls,'',!r.rerolls),btn('take:-1','折现 80 海币'))
+   case 'prepare':return prepare(r)
+   case 'event':return encounter(r)
+   case 'exit':return head('首领已沉没','安全撤离可保留 ◆ '+r.pending+'　／　若失守仅保留 ◆ '+Math.floor(r.pending/2))+
+    row(...(r.path.length===12?[btn('win','完成远征','prime')]:[btn('extract','安全撤离'),btn('next','继续深入','prime'),btn('challenge','深渊挑战 · 额外空袭，获得传奇与倍率')]))
+  }
+ }
+ function open(to=''){
+  if(!game.r)saveNow()
+  save();page=to;modal='forbidden';drag=null;music.pause();root.hidden=false
+  const r=current(),map=r&&!page&&r.phase==='map'
+  const stats=r&&!['gate','lab','history','collection','result'].includes(page)
+  root.className=(map?'chart13':page==='gate'?'gate13':!page&&r?.phase==='event'&&r.node.type===5?'shop13':'')+(reduced?' calm':'')
+  root.innerHTML='<article>'+(failed?'无法写入，请导出备份。':'')+(stats?'<div class="dinfo">灯塔 '+(game.r?game.life:r.life)+'　海币 '+r.cash+'　危险 '+r.d+'　待结 ◆ '+r.pending+'　失败 ◆ '+Math.floor(r.pending/2)+'　永久 ◆ '+a.crystals+'</div>':'')+panel(r)+'</article>'
+  if(map)pan()
+ }
+ function finish(r,result){
+  if(!A.settle(a,r,result))return
+  notice=({win:'穿越深渊',lost:'远征终止',leave:'安全撤离'})[result]+' · 结晶 +'+a.history[0].gain
+  open('result')
+ }
+ function flash(msg){
+  const el=document.createElement('div');el.className='dflash';el.textContent=msg;$('game').append(el);setTimeout(()=>el.remove(),1700)
+ }
+ function dispatch(action){
+  const [op,arg]=action.split(':'),i=Number(arg),r=current(),n=r?.node
+  if(op==='home')return home()
+  if(['gate','lab','history','collection','bag','forge'].includes(op))return open(op)
+  if(op==='study'&&a.crystals>=6&&!a.tech.includes(i)){a.crystals-=6;a.tech.push(i);return open('lab')}
+  if(op==='hard'&&a.crystals>=10&&a.highest>=a.danger&&a.danger<10){a.crystals-=10;a.danger++;return open('lab')}
+  if(op==='trial')return start('trial'+i,1,false,i)
+  if(op==='new')return start($('seed13').value.replace(/[^\w\u4e00-\u9fff.-]/g,'')||crypto.getRandomValues(new Uint32Array(1))[0].toString(36),+$('risk13').value)
+  if(op==='daily')return start(new Date().toISOString().slice(0,10),2,true)
+  if(op==='again'){const h=a.history[0];return start(h.seed,h.d,h.daily)}
+  if(op==='reduce'){reduced=!reduced;return open('bag')}
+  if(op==='abandon'){if(confirm('结束本局并保留一半待结收益？'))finish(r,'lost');return}
+  if(op==='resume'&&r.phase==='battle'){
+   if(game.r===r){root.hidden=true;show('');return}
+   return fight(r)
+  }
+  const links=r.links.slice(),bag=r.bag.slice()
+  if(op==='copy')return navigator.clipboard?.writeText(r.seed).then(()=>flash('已复制')).catch(()=>prompt('种子',r.seed))??prompt('种子',r.seed)
+  if(op==='plus'||op==='minus'){zoom=Math.max(.75,Math.min(2,zoom+(op==='plus'?.2:-.2)));return position()}
+  if(op==='go'){
+   if(!D.arrive(r,i))return
+   save()
+   if(r.message){flash(r.message);delete r.message}
+   root.inert=true
+   const v=$('vessel13'),b=root.querySelectorAll('.islet')[[...root.querySelectorAll('.islet button')].findIndex(x=>x.dataset.do===action&&!x.disabled)]
+   if(b){v.style.left=b.style.left;v.style.top=parseFloat(b.style.top)-40+'px'}
+   setTimeout(()=>{root.inert=false;dx=dy=0;zoom=1;open()},reduced?0:570);return
+  }
+  if(op==='take'){
+   if(i<0)r.cash+=80
+   else if(!r.reward.includes(i)||!P.give(r,i))return
+   r.phase=r.phase==='reward'&&r.node.type===2?'exit':'map'
+  }
+  if(op==='reroll'&&r.rerolls){r.rerolls--;r.reward=P.pool(r,3,r.phase==='initial'||n.type===2?3:undefined)}
+  if(op==='sign'||op==='altar'){
+   if(!n.offers.includes(i)||n.signed||!P.sign(r,i))return flash('契约或背包已满')
+   n.signed=i+1;flash('缔结 · '+P.contracts[i][0]);if(op==='altar')r.phase='map'
+  }
+  if(op==='wash'&&r.cash>=100&&P.bad(r,i)){r.cash-=100;r.curses[i]=P.contracts[i][4];flash('觉醒 · '+P.contracts[i][0])}
+  if(op==='dice'&&!n.rolled){n.rolled=true;r.die=(r.die+1+F.roll(r,'dice',2))%3}
+  if(op==='fight')return fight(r)
+  if(op==='story'&&!D.story(r,i))return flash('生命不足或背包已满')
+  if(op==='buy'&&!D.buy(r,i)||op==='refresh'&&!D.refresh(r))return flash('海币不足或条件未满足')
+  if(op==='back'&&n.type===9||op==='leave')r.phase='map'
+  if(['upgrade','merge','break','special'].includes(op)){
+   if(op==='break'&&!confirm('分解 '+P.relics[i][0]+'？不可撤销。'))return
+   if(op==='merge'&&!confirm('消耗 '+[i,...r.bag.filter(x=>x!==i&&P.grade(x)===P.grade(i))].slice(0,3).map(x=>P.relics[x][0]).join('、')+'？'))return
+   if(!D.forge(r,i,op))return flash('材料不足或已达上限')
+   flash('熔炉 · 锻造完成');return open(page)
+  }
+  if(op==='extract'||op==='win')return finish(r,op==='win'?'win':'leave')
+  if(op==='challenge'||op==='next'){
+   if(op==='challenge'){r.risk++;if(!P.give(r,P.pool(r,1,3)[0]))r.shards+=4}
+   r.phase='map'
+  }
+  const item=r.bag.find(x=>!bag.includes(x)),combo=r.links.find(x=>!links.includes(x))
+  if(combo!=null)flash('共鸣 · '+P.combos[combo][0])
+  else if(item!=null)flash('入藏 · '+P.relics[item][0])
+  open()
+ }
+ root.onclick=e=>{const action=e.target.closest('button')?.dataset.do;if(action){unlock();dispatch(action)}}
+ root.oninput=e=>{if(e.target.type==='range'){a[e.target.id]=e.target.value/100;music.volume=a.volume;save()}}
+ function position(){
+  dx=Math.min(540,Math.max(-540,dx));dy=Math.min(225,Math.max(-225,dy))
+  $('ocean13').style.transform='translate('+dx+'px,'+dy+'px) scale('+zoom+')'
+ }
+ function pan(){
+  const el=$('dchart');position()
+  el.onwheel=e=>dispatch(e.deltaY>0?'minus':'plus')
+  el.onpointerdown=e=>{
+   let x=e.clientX,y=e.clientY
+   el.onpointermove=v=>{
+    const u=(v.clientX-x)/fit,w=(v.clientY-y)/fit
+    if(!v.buttons||Math.hypot(u,w)<6)return
+    el.setPointerCapture(v.pointerId);dx+=rotated?w:u;dy+=rotated?-u:w;position();x=v.clientX;y=v.clientY
+   }
+   el.onpointerup=()=>el.onpointermove=null
+  }
+ }
+ function event(name,p,v){
+  const g=game,r=g.r
+  if(name==='end'){
+   clearSelection()
+   if(trial){notice='试炼 · '+(g.state==='won'?'胜利':'失守');open('result');return true}
+   if(g.state==='lost')finish(r,'lost')
+   else {A.win(g);open()}
+   return true
+  }
+  if(name==='clear'||name==='start'){
+   if(name==='clear')clearSelection()
+   notify(name==='start'?g.stage.name+' · '+threats[r.node.threat]:'守住防线 · +'+p+' 金币')
+   save();return true
+  }
+  if(name==='artifact'||name==='transform'||name==='absorb'||name==='awaken'){
+   const at=name==='awaken'?g.ship:p
+   particles(at,'#ffdc80',22);effect('ring',at,.7,{radius:175,color:'#c797ff'})
+   if(name==='artifact')effect('label',at,.8,{str:P.relics[v][0],color:'#ffe59a'})
+   else flash(name==='awaken'?'契约觉醒 · '+P.contracts[p][0]:name==='transform'?bossStatus(p):'吞噬 · '+P.contracts[v][5])
+   tone(230+g.chapter*90,880,.42,.09);return true
+  }
+  if(name==='stormStrike'&&p.size==null){lightning([{x:p.x,y:0},p]);return true}
+ }
+ function hud(){
+  bar.hidden=!game.r
+  if(bar.hidden)return
+  const g=game
+  const s=btn('bag','背包 '+g.r.bag.length)+(g.item(0)&&!g.watch?btn('watch','回溯'):'')+
+   (g.chapter===2?btn('reverse',g.reverse>g.clock?'逆行中':'逆转门'):'')+
+   P.active(g.r).map(i=>icon(i)+g.r.curses[i]+'/'+P.contracts[i][4]).join(' ')
+  if(bar.dataset.state!==s){bar.dataset.state=s;bar.innerHTML=s}
+ }
+ bar.onclick=e=>{
+  const op=e.target.closest('button')?.dataset.do
+  if(modal||!game.r)return
+  if(op==='bag')open('bag')
+  if(op==='watch')game.rewind()
+  if(op==='reverse'&&game.state==='fight'&&!(game.reverse+12>game.clock)){
+   game.reverse=game.clock+6;game.move(1,5)
+  }
+  hud();save()
+ }
+ function terrain(){
+  const g=game,c=g.chapter
+  ctx.fillStyle='#07132c';ctx.fillRect(0,-600,1672,2200)
+  ctx.drawImage(sprites['realm'+c],0,0,1672,941)
+  for(const path of [g.stage.low,g.stage.high]){
+   const pts=path.filter((_,i)=>i%12===0)
+   line(pts,'#0f1838aa',55);line(pts,path===g.route?'#bb9665':'#64849e77',44)
+   ctx.save();ctx.setLineDash([3,19]);line(pts,'#f8df9688',39);ctx.restore()
+  }
+  ctx.save();ctx.setLineDash([15,20]);ctx.lineDashOffset=-now*25
+  for(const k of [0,1,2,3,4,5])line(War.routes[k].filter((_,i)=>i%18===0),k<2||k===5?'#65ffde90':'#d9aaff60',3)
+  ctx.restore()
+  for(const p of g.pads)if(p!==g.pads[2]){ellipse(p.x,p.y+9,63,46,'#112342','#a67643',5);ellipse(p.x,p.y,63,42,'#324663','#e3c588',5)}
+  if(c===2)for(const f of [.36,.52]){
+   const p=g.route[Math.floor(g.route.length*f)];glow(p.x,p.y,109,'#cb51ffcc')
+   ellipse(p.x,p.y,29+4*Math.sin(now*5),57,'#250446','#e6b9ff',6)
+  }
+ }
+ function lord(e){
+  const w=e.illusion?118:210+e.phase*25
+  ctx.save();ctx.globalAlpha=e.hidden?.18:e.illusion?.46:1
+  glow(e.x,e.y-80,w,'#8e49ff99')
+  ctx.drawImage(sprites['lord'+game.chapter],e.x-w/2,e.y-w*.83,w,w)
+  if(e.parts?.length)e.parts.forEach((hp,i)=>{if(hp){const p=partPos(e,i);ellipse(p.x,p.y,30,30,'#e7924444',e.focus===i?'gold':'white',4)}})
+  if(game.chapter===2)P.active(game.r).forEach((i,j)=>ctx.drawImage(sprites.pacts,i%6*209,Math.floor(i/6)*209,209,209,e.x-74+j*50,e.y-195,44,44))
+  ctx.restore()
+ }
+ function overlay(){
+  const g=game
+  for(const v of g.friends){ctx.save();ctx.globalAlpha=.7;ctx.drawImage(sprites[v.id===5?'ship3':'e0'],v.x,v.y-57,96,83);ctx.restore()}
+  if(g.fog)for(let i=0;i<7;i++)glow(820+480*Math.sin(g.clock),200+i*74,296,'#adf7efaa')
+  if(g.warning!=null){const p=g.pads[g.warning];ellipse(p.x,p.y,75,48,'#fb385855','#ffe799',5);textAt('雷击',p.x,p.y-86,27,'white')}
+ }
+ function boot(q){
+  const i=['queen','tyrant','will'].indexOf(q.get('trial'))
+  if(i>=0){saveNow();start('trial'+i,1,false,i)}
+  else if(q.get('map')==='forbidden')open('gate')
+ }
+ return {data:()=>a,restore,save,open,boot,event,hud,terrain,lord,overlay}
+})()
