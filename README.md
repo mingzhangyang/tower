@@ -1,10 +1,16 @@
-# 潮汐防线 · V16 深海觉醒
+# 潮汐防线 · V16.1 深海觉醒
 
 [V13.1 在线试玩 · 禁忌之门](https://tidewatch-abyss-131.wenjuan-bu-0596.chatgpt.site/?map=forbidden)　·　[迷雾女王](https://tidewatch-abyss-131.wenjuan-bu-0596.chatgpt.site/?trial=queen)　·　[沉海暴君](https://tidewatch-abyss-131.wenjuan-bu-0596.chatgpt.site/?trial=tyrant)　·　[深渊意志](https://tidewatch-abyss-131.wenjuan-bu-0596.chatgpt.site/?trial=will)　·　[版本记录](CHANGELOG.md)　·　[开发路线图](ROADMAP.md)
 
+## V16.1 · 水下性能优化
+
+水下视角复用海底背景，跳过海面反光、飞鸟和天气装饰。持续低帧率时，游戏会暂时降低水下画布分辨率和气泡数量。帧率稳定恢复或上浮时自动还原。战斗速度、声呐冷却和触控坐标保持不变。沿用 V16 存档。
+
+详见[画质说明](PLAYING.md#水下画质)和[性能对照与验收记录](qa/verification-v16.1.md)。
+
 ## V16 · 深海觉醒
 
-运行 `python -m http.server 3000`，打开[沉星巨兽试炼](http://localhost:3000/?trial=leviathan)，或从母港「选择海域」进入「沉星巨兽」。运行 `python pack.py Tidewatch-16.html` 可生成单文件离线版。上方公开试玩仍是 V13.1。
+运行 `python -m http.server 3000`，打开[沉星巨兽试炼](http://localhost:3000/?trial=leviathan)，或从母港「选择海域」进入「沉星巨兽」。运行 `python pack.py Tidewatch-16.1.html` 可生成单文件离线版。上方公开试玩仍是 V13.1。
 
 - 在[断潮群岛](http://localhost:3000/?map=strait)、天灾方舟和沉星巨兽试炼，点左上角「下潜」查看水下航迹，点「上浮」返回。战斗不会暂停。水面上的涟漪标出潜伏目标。
 - 巨兽深潜时加速。鱼雷可继续追踪，点「声呐」能让炮塔和英雄锁定它。初始赤日号即可挑战。
@@ -76,7 +82,7 @@ V16 优先读取 `tidewatch.v16.base`。首次运行从 `tidewatch.v15.base`、`
 node --test test.js twins.test.js war.test.js forbidden.test.js polish.test.js armory.test.js waters.test.js dive.test.js
 node forbidden-balance.js
 node abyss-matrix.js > encounters.csv
-python pack.py Tidewatch-16.html
+python pack.py Tidewatch-16.1.html
 python -m http.server 3000
 # 在另一终端运行，需要 Chromium 和 Playwright
 python dive_smoke.py
@@ -86,6 +92,9 @@ python forbidden_smoke.py
 python forbidden_run.py
 python forbidden_perf.py
 python polish_smoke.py
+# 其他回归结束后单独运行。脚本自带本机服务。
+python dive_perf.py
+python dive_perf.py --mobile
 ```
 
 ## V12 海陆空战争
