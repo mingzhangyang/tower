@@ -65,6 +65,7 @@ const Archive=(()=>{
   const r=a.run
   if(r){
    if(r.map.length!==12||r.bag.length>9||!r.bag.every(i=>Number.isInteger(i)&&P.relics[i])||!Array.isArray(r.path)||r.path.length>12)throw Error()
+   if(r.path.length)r.node=r.map[r.path.length-1][r.path.at(-1)]
    if(r.phase==='battle')resume(structuredClone(r),structuredClone(r.field))
    if(a.paid.includes(r.id))a.run=null
   }

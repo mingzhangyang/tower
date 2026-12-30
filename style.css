@@ -659,3 +659,10 @@ h1{font-size:44px;margin:0 0 15px;color:#ffdf65;text-shadow:0 4px 0 #7b3a16}
 @keyframes rise13{from{opacity:0;transform:translateY(33px) scale(.85)}}
 @keyframes shine13{to{filter:brightness(1.4) drop-shadow(0 0 14px #76eaea)}}
 .calm *{animation:none!important;transition:none!important}
+.dflash.bound{animation:bind13 .74s both;color:#f9abff}
+.dflash.purified{animation:unseal13 1.4s both;color:#a7ffed}
+.dflash.treasured{animation:loot13 1.66s both}
+.dflash.discovered{animation:bind13 .64s both;letter-spacing:6px;box-shadow:0 0 52px #ffea8e}
+@keyframes bind13{from{transform:rotate(-15deg) scale(1.65);opacity:0;filter:blur(10px)}to{transform:none}}
+@keyframes unseal13{0%{transform:scale(.5)}30%{text-shadow:-60px 0 #ccbaff,60px 0 #ff98e3}60%{transform:scale(1.16);filter:brightness(2)}}
+@keyframes loot13{0%{transform:scale(.6);opacity:0}30%{transform:scale(1.2);text-shadow:0 0 30px gold}75%{opacity:1}100%{transform:translate(-400px,-100px) scale(.25);opacity:0}}

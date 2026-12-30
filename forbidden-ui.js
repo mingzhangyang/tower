@@ -98,7 +98,7 @@ const Sea=(()=>{
    row(btn('refresh','刷新遗物 · 25 海币 × '+n.refresh),btn('forge','遗物熔炉'),leave)
   if(q===9)return furnace(r)
   return '<div class="story13" style="background-position:'+e%5*25+'% '+Math.floor(e/5)*100/3+'%"></div>'+
-   head(F.types[q]+' · '+t[0],t[1])+row(btn('story:0',t[2]+' · 修复 '+(q===6?8:3)+'，开通航线，下章 +150'),
+   head(F.types[q]+' · '+t[0],t[1])+row(btn('story:0',t[2]+' · 修复 '+(q===6?8:3)+'，开通航线，后续获'+P.relics[D.heirlooms[e]][0]+''),
     btn('story:1',t[3]+' · 海币 +'+(100+3*e)+'，下战空袭'),btn('story:2',t[4]+' · 生命 −'+(2+e%3)+'，传奇，终战撕裂','prime'),
     r.tech.includes(4)?btn('story:3','打捞 · 4 碎片'):'')+(q===4?row(...n.offers.map(i=>btn('altar:'+i,pact(r,i)))):'')
  }
@@ -111,7 +111,7 @@ const Sea=(()=>{
   return head((n.type===2?F.bosses[c]:F.types[n.type])+' · '+threats[n.threat],['英雄施法驱散移动雾障','涨潮淹没南路，舰船转向内湾','敌军通过裂隙跃迁，战中可逆转'][c]+'　／　可签一份契约，最多三份未净化')+
    (!n.signed?row(...n.offers.map(i=>btn('sign:'+i,pact(r,i),'choice',P.active(r).length>=3))):row(pact(r,n.signed-1)))+
    '<p>终战吸收　'+(P.active(r).map(i=>P.contracts[i][5]).join(' · ')||'无')+'　／　每份觉醒令终战易伤 9%</p>'+
-   row(...P.active(r).map(i=>btn('wash:'+i,'净化 '+P.contracts[i][0]+' · 100 海币','',r.cash<100)))+
+   row(...P.active(r).map(i=>btn('wash:'+i,'净化 '+P.contracts[i][0]+' · '+(r.cash>=100?'100 海币':'牺牲 3 生命'),'',r.cash<100&&r.life<=3)))+
    row(r.die!=null?btn('dice','命运 · '+['强攻','远望','急速'][r.die]+' ／ 重投','',n.rolled):'',btn('bag','查看背包'),btn('fight','部署防线 ›','prime'))
  }
  function panel(r){
@@ -140,7 +140,7 @@ const Sea=(()=>{
   const r=current(),map=r&&!page&&r.phase==='map'
   const stats=r&&!['gate','lab','history','collection','result'].includes(page)
   root.className=(map?'chart13':page==='gate'?'gate13':!page&&r?.phase==='event'&&r.node.type===5?'shop13':'')+(reduced?' calm':'')
-  root.innerHTML='<article>'+(failed?'无法写入，请导出备份。':'')+(stats?'<div class="dinfo">灯塔 '+(game.r?game.life:r.life)+'　海币 '+r.cash+'　危险 '+r.d+'　待结 ◆ '+r.pending+'　失败 ◆ '+Math.floor(r.pending/2)+'　永久 ◆ '+a.crystals+'</div>':'')+panel(r)+'</article>'
+  root.innerHTML='<article>'+(failed?'无法写入，请导出备份。':'')+(stats?'<div class="dinfo">灯塔 '+(r.phase==='battle'&&game.r===r?game.life:r.life)+'　海币 '+r.cash+'　危险 '+r.d+'　待结 ◆ '+r.pending+'　失败 ◆ '+Math.floor(r.pending/2)+'　永久 ◆ '+a.crystals+'</div>':'')+panel(r)+'</article>'
   if(map)pan()
  }
  function finish(r,result){
@@ -149,11 +149,17 @@ const Sea=(()=>{
   open('result')
  }
  function flash(msg){
-  const el=document.createElement('div');el.className='dflash';el.textContent=msg;$('game').append(el);setTimeout(()=>el.remove(),1700)
+  const el=document.createElement('div');el.className='dflash'
+  if(msg.includes('觉醒'))el.classList.add('purified')
+  else if(msg.includes('缔结'))el.classList.add('bound')
+  else if(msg.includes('入藏')||msg.includes('熔炉'))el.classList.add('treasured')
+  else if(msg.includes('共鸣'))el.classList.add('discovered')
+  if(reduced)el.style.animation='none';el.textContent=msg;$('game').append(el);setTimeout(()=>el.remove(),1700)
  }
  function dispatch(action){
   const [op,arg]=action.split(':'),i=Number(arg),r=current(),n=r?.node
   if(op==='home')return home()
+  if(op==='gate'&&trial){home();return open('gate')}
   if(['gate','lab','history','collection','bag','forge'].includes(op))return open(op)
   if(op==='study'&&a.crystals>=6&&!a.tech.includes(i)){a.crystals-=6;a.tech.push(i);return open('lab')}
   if(op==='hard'&&a.crystals>=10&&a.highest>=a.danger&&a.danger<10){a.crystals-=10;a.danger++;return open('lab')}
@@ -161,7 +167,7 @@ const Sea=(()=>{
   if(op==='new')return start($('seed13').value.replace(/[^\w\u4e00-\u9fff.-]/g,'')||crypto.getRandomValues(new Uint32Array(1))[0].toString(36),+$('risk13').value)
   if(op==='daily')return start(new Date().toISOString().slice(0,10),2,true)
   if(op==='again'){const h=a.history[0];return start(h.seed,h.d,h.daily)}
-  if(op==='reduce'){reduced=!reduced;return open('bag')}
+  if(op==='reduce'){reduced=!reduced;a.reduced=reduced;resetCamera();return open('bag')}
   if(op==='abandon'){if(confirm('结束本局并保留一半待结收益？'))finish(r,'lost');return}
   if(op==='resume'&&r.phase==='battle'){
    if(game.r===r){root.hidden=true;show('');return}
@@ -187,9 +193,9 @@ const Sea=(()=>{
   if(op==='reroll'&&r.rerolls){r.rerolls--;r.reward=P.pool(r,3,r.phase==='initial'||n.type===2?3:undefined)}
   if(op==='sign'||op==='altar'){
    if(!n.offers.includes(i)||n.signed||!P.sign(r,i))return flash('契约或背包已满')
-   n.signed=i+1;flash('缔结 · '+P.contracts[i][0]);if(op==='altar')r.phase='map'
+   n.signed=i+1;flash('缔结 · '+P.contracts[i][0]);if(i===11&&r.die==null&&r.bag.includes(11))r.die=F.roll(r,'dice',3);if(op==='altar')r.phase='map'
   }
-  if(op==='wash'&&r.cash>=100&&P.bad(r,i)){r.cash-=100;r.curses[i]=P.contracts[i][4];flash('觉醒 · '+P.contracts[i][0])}
+  if(op==='wash'&&(r.cash>=100||r.life>3)&&P.bad(r,i)){if(r.cash>=100)r.cash-=100;else r.life-=3;r.curses[i]=P.contracts[i][4];flash('觉醒 · '+P.contracts[i][0])}
   if(op==='dice'&&!n.rolled){n.rolled=true;r.die=(r.die+1+F.roll(r,'dice',2))%3}
   if(op==='fight')return fight(r)
   if(op==='story'&&!D.story(r,i))return flash('生命不足或背包已满')
@@ -218,7 +224,7 @@ const Sea=(()=>{
   $('ocean13').style.transform='translate('+dx+'px,'+dy+'px) scale('+zoom+')'
  }
  function pan(){
-  const el=$('dchart');position()
+  const el=$('dchart');position();if(current().tech.includes(7))$('vessel13').style.filter='sepia(1) saturate(4) drop-shadow(0 0 18px gold)'
   el.onwheel=e=>dispatch(e.deltaY>0?'minus':'plus')
   el.onpointerdown=e=>{
    let x=e.clientX,y=e.clientY
@@ -239,10 +245,15 @@ const Sea=(()=>{
    else {A.win(g);open()}
    return true
   }
+  if(name==='tide'){tone(90+g.chapter*90,430,.72,.17,'noise');return true}
   if(name==='clear'||name==='start'){
    if(name==='clear')clearSelection()
    notify(name==='start'?g.stage.name+' · '+threats[r.node.threat]:'守住防线 · +'+p+' 金币')
    save();return true
+  }
+  if(name==='transform'){
+   punch(8);tone(87,30,1,.22,'triangle')
+   if(!reduced)for(let i=0;i<8;i++)effect('shockwave',{x:p.x+220*Math.cos(i),y:p.y+130*Math.sin(i)},1.05,{radius:210,color:p.phase===3?'#fc66d5':'#b998ff'})
   }
   if(name==='artifact'||name==='transform'||name==='absorb'||name==='awaken'){
    const at=name==='awaken'?g.ship:p
@@ -258,7 +269,7 @@ const Sea=(()=>{
   if(bar.hidden)return
   const g=game
   const s=btn('bag','背包 '+g.r.bag.length)+(g.item(0)&&!g.watch?btn('watch','回溯'):'')+
-   (g.chapter===2?btn('reverse',g.reverse>g.clock?'逆行中':'逆转门'):'')+
+   (g.chapter===2?btn('reverse',g.reverse>g.clock?'逆行中':g.reverse+12>g.clock?'裂隙 '+Math.ceil(g.reverse+12-g.clock):'逆转门'):'')+
    P.active(g.r).map(i=>icon(i)+g.r.curses[i]+'/'+P.contracts[i][4]).join(' ')
   if(bar.dataset.state!==s){bar.dataset.state=s;bar.innerHTML=s}
  }
@@ -272,19 +283,60 @@ const Sea=(()=>{
   }
   hud();save()
  }
+ // Bake the two tide-dependent causeways once per battlefield.
+ let bakedStage,baked=[]
+ function seafloor(g,c){
+  if(bakedStage!==g.stage){bakedStage=g.stage;baked=[]}
+  const index=+g.tide.high
+  if(baked[index])return baked[index]
+  const cache=baked[index]=document.createElement('canvas')
+  cache.width=1672;cache.height=941
+  const ink=cache.getContext('2d')
+  ink.drawImage(sprites['realm'+c],0,0,1672,941)
+  for(const path of [index?g.stage.low:g.stage.high,g.route]){
+   const active=path===g.route
+   ink.globalAlpha=active?1:c===1?.22:.58
+   ink.beginPath()
+   for(let i=0;i<path.length;i+=8)ink.lineTo(path[i].x,path[i].y)
+   for(const [w,color] of [[56,'#080d23aa'],[48,'#64554a'],[43,'#212040']]){
+    ink.strokeStyle=color;ink.lineWidth=w;ink.stroke()
+   }
+   for(let i=0;i<path.length-10;i+=16){
+    const p=path[i],q=path[i+10]
+    ink.save();ink.translate(p.x,p.y);ink.rotate(Math.atan2(q.y-p.y,q.x-p.x))
+    ink.fillStyle=['#968472','#cab383','#897eaa'][c]
+    ink.fillRect(-7,-21,14,42)
+    ink.fillStyle='#ffffff29';ink.fillRect(-7,-21,4,42)
+    ink.fillStyle='#24183266';ink.fillRect(-6,11,13,2)
+    for(const y of [-19,14]){
+     ink.fillStyle=active?['#91ffdf','#fff2a4','#edafff'][c]:'#80aab9'
+     ink.fillRect(-6,y,12,4)
+    }
+    ink.restore()
+   }
+  }
+  ink.globalAlpha=1
+  for(const p of g.pads)if(p!==g.pads[2]){
+   ink.save();ink.translate(p.x,p.y);ink.scale(1,.69)
+   const grad=ink.createRadialGradient(0,-24,5,0,0,69)
+   grad.addColorStop(0,'#64789b');grad.addColorStop(1,'#17243e')
+   for(const [r,y,color] of [[68,12,'#0a1532'],[66,0,'#755037'],[62,-2,'#efc381'],[57,-2,grad]]){
+    ink.beginPath();ink.arc(0,y,r,0,tau);ink.fillStyle=color;ink.fill()
+   }
+   for(let j=0;j<16;j++){ink.rotate(tau/16);ink.fillStyle='#aeffffab';ink.fillRect(-3,44,6,9)}
+   ink.restore()
+  }
+  return cache
+ }
  function terrain(){
   const g=game,c=g.chapter
   ctx.fillStyle='#07132c';ctx.fillRect(0,-600,1672,2200)
-  ctx.drawImage(sprites['realm'+c],0,0,1672,941)
-  for(const path of [g.stage.low,g.stage.high]){
-   const pts=path.filter((_,i)=>i%12===0)
-   line(pts,'#0f1838aa',55);line(pts,path===g.route?'#bb9665':'#64849e77',44)
-   ctx.save();ctx.setLineDash([3,19]);line(pts,'#f8df9688',39);ctx.restore()
+  ctx.drawImage(seafloor(g,c),0,0)
+  if(g.state==='ready'||g.enemies.length<35){
+   ctx.save();ctx.setLineDash([15,20]);ctx.lineDashOffset=reduced?0:-now*25
+   for(const k of [0,1,2,3,4,5])line(War.routes[k].filter((_,i)=>i%18===0),k<2||k===5?'#65ffde90':'#d9aaff60',3)
+   ctx.restore()
   }
-  ctx.save();ctx.setLineDash([15,20]);ctx.lineDashOffset=-now*25
-  for(const k of [0,1,2,3,4,5])line(War.routes[k].filter((_,i)=>i%18===0),k<2||k===5?'#65ffde90':'#d9aaff60',3)
-  ctx.restore()
-  for(const p of g.pads)if(p!==g.pads[2]){ellipse(p.x,p.y+9,63,46,'#112342','#a67643',5);ellipse(p.x,p.y,63,42,'#324663','#e3c588',5)}
   if(c===2)for(const f of [.36,.52]){
    const p=g.route[Math.floor(g.route.length*f)];glow(p.x,p.y,109,'#cb51ffcc')
    ellipse(p.x,p.y,29+4*Math.sin(now*5),57,'#250446','#e6b9ff',6)
@@ -294,6 +346,15 @@ const Sea=(()=>{
   const w=e.illusion?118:210+e.phase*25
   ctx.save();ctx.globalAlpha=e.hidden?.18:e.illusion?.46:1
   glow(e.x,e.y-80,w,'#8e49ff99')
+  if(game.chapter===2&&e.phase>1){
+   const t=reduced?0:now
+   for(let i=0;i<e.phase*3;i++){
+    const angle=t*.7+i*tau/(3*e.phase)
+    const p={x:e.x+Math.cos(angle)*w*.57,y:e.y-86+Math.sin(angle)*w*.44}
+    glow(p.x,p.y,62,e.phase===3?'#ff409bcc':'#973affcc')
+    star(p.x,p.y,12,'#ffebae')
+   }
+  }
   ctx.drawImage(sprites['lord'+game.chapter],e.x-w/2,e.y-w*.83,w,w)
   if(e.parts?.length)e.parts.forEach((hp,i)=>{if(hp){const p=partPos(e,i);ellipse(p.x,p.y,30,30,'#e7924444',e.focus===i?'gold':'white',4)}})
   if(game.chapter===2)P.active(game.r).forEach((i,j)=>ctx.drawImage(sprites.pacts,i%6*209,Math.floor(i/6)*209,209,209,e.x-74+j*50,e.y-195,44,44))
@@ -303,9 +364,18 @@ const Sea=(()=>{
   const g=game
   for(const v of g.friends){ctx.save();ctx.globalAlpha=.7;ctx.drawImage(sprites[v.id===5?'ship3':'e0'],v.x,v.y-57,96,83);ctx.restore()}
   if(g.fog)for(let i=0;i<7;i++)glow(820+480*Math.sin(g.clock),200+i*74,296,'#adf7efaa')
+  if(g.chapter===2&&g.boss?.phase===3){
+   const t=reduced?0:g.clock
+   for(let i=0;i<9;i++){
+    const x=i*201,y=60+Math.sin(i+t)*44
+    glow(x,y,235,'#be42ff99')
+    if(!reduced)line([{x,y},{x:x+56,y:y+92},{x:x+33,y:y+119},{x:x+94,y:y+208+Math.sin(t*4+i)*53}],'#f5aaffaa',4)
+   }
+  }
   if(g.warning!=null){const p=g.pads[g.warning];ellipse(p.x,p.y,75,48,'#fb385855','#ffe799',5);textAt('雷击',p.x,p.y-86,27,'white')}
  }
  function boot(q){
+  if(a.reduced!=null)reduced=a.reduced
   const i=['queen','tyrant','will'].indexOf(q.get('trial'))
   if(i>=0){saveNow();start('trial'+i,1,false,i)}
   else if(q.get('map')==='forbidden')open('gate')

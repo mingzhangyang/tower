@@ -291,10 +291,10 @@ function warIntel(){
   const alerts=[];
   if(/[H-L]/.test(game.order)&&!game.slots.some(t=>[2,3,4].includes(t?.type)))alerts.push('建议补充防空');
   if(game.order.includes('G')&&!game.slots.some(t=>t?.type===3||t?.type===5&&t.branch===2))alerts.push('反潜薄弱，转潮时集火');
-  return '<h1>断潮群岛 · 第 '+game.wave+' 波</h1><div class="brief"><div><canvas width="668" height="376"></canvas>'+
+  return '<h1>'+game.stage.name+' · 第 '+game.wave+' 波</h1><div class="brief"><div><canvas width="668" height="376"></canvas>'+
    '<br>金色陆路　青色航道　紫色空路　⚓ 登陆<br>风向 '+(War.wind(game)>0?'南 ↓':'北 ↑')+'　'+(game.tide.high?'满潮 · 内湾开放':'低潮 · 浅滩露出')+'　'+Math.ceil(20-game.clock%20)+' 秒后风暴雷击</div>'+
    '<div>本波　'+summary(game.order)+'<br>下波　'+summary(game.stage.waves[game.wave]?.[0])+'<br><b>'+alerts.join(' · ')+'</b>'+
-   War.units.map((e,i)=>'<section style="opacity:'+(game.order.includes(spawnCode(i+13))?1:.65)+'"><img src="'+artURL('e'+(13+i))+'">'+e.name+'　'+e.desc+'</section>').join('')+'</div></div>';
+   War.units.map((e,i)=>'<section style="opacity:'+(game.order.includes(spawnCode(i+13))?1:.65)+'"><img src="'+artURL(game.r&&i===8?'lord'+game.chapter:'e'+(13+i))+'">'+(game.r&&i===8?Forbidden.bosses[game.chapter]:e.name+'　'+e.desc)+'</section>').join('')+'</div></div>';
 }
 function warChart(c){
   const v=c.getContext('2d');

@@ -22,13 +22,20 @@ const tales=[
 '星盘|指针始终指向船底。|校准北星|出售仪器|凿开船底',
 '海上古树|树根缠住一座即将下沉的村庄。|移植幼苗|采果|探入树心'
 ].map(s=>s.split('|'))
+const favors=['亡灵舰队','古神赠礼','宝箱回信','逆时潮','老友归队','海妖祝福','庄家馈赠','黄金铸印','镜像双星','明灯','鲸歌','未来科技','血珊瑚','禁书残页','破壳雷霆','深潜者','潮月','匠人印记','星图','古树之心']
+const heirlooms=[5,6,11,0,17,13,19,8,7,21,6,10,14,15,12,23,20,22,4,9]
 function arrive(r,j){
  if(!F.enter(r,j))return false
  const n=r.node
  n.offers=F.sample(r,'contract',P.contracts.map((_,i)=>i).filter(i=>!P.has(r,i)),n.type===4?6:3)
  n.goods=P.pool(r,2,null,'shop');n.sold=[];n.refresh=2
  if(r.phase==='prepare'){
-  if(r.promise&&r.path.length>r.promise){r.cash+=150;r.promise=0;r.message='故人归航 · 偿还 150 海币'}
+  if(r.promise&&r.path.length>r.promise){
+   const e=r.friend,id=heirlooms[e]
+   const granted=P.give(r,id);r.message=favors[e]+' · '+(granted?P.relics[id][0]:'折现 150 海币')
+   if(!granted)r.cash+=150
+   r.promise=0
+  }
   r.die=r.bag.includes(11)?F.roll(r,'dice',3):null
  }
  return true
@@ -38,7 +45,7 @@ function story(r,i){
  const n=r.node,e=n.event,loss=2+e%3
  if(i===0){
   r.life=Math.min(20,r.life+(n.type===6?8:3))
-  r.promise=Math.ceil(r.path.length/4)*4
+  r.friend=e;r.promise=Math.ceil(r.path.length/4)*4;if(r.promise===12)r.promise=10
   n.next=r.map[r.path.length].map((_,j)=>j)
  }else if(i===1){r.cash+=100+e*3;r.raid=true}
  else if(i===2){
@@ -81,6 +88,6 @@ function forge(r,i,op){
  r.bag=r.bag.filter(v=>!remove.includes(v));for(const v of remove)delete r.levels[v]
  if(add!=null)P.give(r,add);P.links(r);return true
 }
-return {arrive,tales,story,price,buy,refresh,forge}
+return {heirlooms,favors,arrive,tales,story,price,buy,refresh,forge}
 })()
 if(typeof module!=='undefined')module.exports=Depths
