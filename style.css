@@ -696,3 +696,19 @@ h1{font-size:44px;margin:0 0 15px;color:#ffdf65;text-shadow:0 4px 0 #7b3a16}
 .workshop aside{display:flex;gap:16px;margin:6px 0 10px}
 .workshop aside button{flex:1;height:74px}
 .workshop section>.navyBtn{height:66px;margin:3px 0}
+
+/* Twin Tide Strait */
+.worldLink{position:absolute;left:29%;top:16%;translate:-50% 0;font-size:32px;min-height:80px;z-index:2}
+.waters .chartTop,.waters footer{display:flex;align-items:center;justify-content:space-between;font-size:32px;background:#072749de;border:3px solid #80d5e6;border-radius:32px;padding:10px 22px;color:#a2faff}
+.waters .chartTop{top:20px}
+.waters .chartTop strong,.portOrders strong{color:#ffeb9f;font-size:42px;letter-spacing:4px}
+.waters button:not(.port){min-height:74px;font-size:30px}
+.waters footer{position:absolute;bottom:20px;left:37px;right:37px;font-size:28px}
+.waters footer b,.portOrders b{color:#ffdc78}
+.seaLanes{position:absolute;left:1%;width:66%;top:16%;bottom:18%}
+.seaLanes .port small{position:absolute;top:103%;background:#09264de6;border-radius:24px;padding:1px 18px;font-size:23px;color:#bafaff}
+.seaLanes .port i{top:-22px}
+.portOrders{position:absolute;right:37px;top:17%;bottom:17%;width:475px;background:linear-gradient(#214c73f5,#091b3df5);border:4px solid #ffd683;box-shadow:0 0 0 5px #122748,inset 0 0 0 4px #955e3f;border-radius:36px;padding:20px 30px;display:flex;flex-direction:column;justify-content:space-evenly;gap:13px;font-size:28px;line-height:1.35}
+.portOrders div{color:#d5f4ff;text-align:left}
+.short .portOrders{font-size:26px;gap:9px;padding-block:12px}
+.short .seaLanes{top:18%;bottom:21%}

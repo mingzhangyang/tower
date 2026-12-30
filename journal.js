@@ -1,9 +1,9 @@
-const saveKey='tidewatch.v14.base';
+const saveKey='tidewatch.v15.base';
 let journal=Save.fresh(),pendingImport,storageOK=true,protectSave=false,lastSave=0;
 function readJournal(){
   let raw;
   // Migrate by copying forward. The previous build keeps its own backup.
-  try{raw=localStorage.getItem(saveKey)??localStorage.getItem('tidewatch.v13.base')??localStorage.getItem('tidewatch.v12')??localStorage.getItem('tidewatch.v11')??localStorage.getItem('tidewatch.v10')??localStorage.getItem('tidewatch.v9')??localStorage.getItem('tidewatch.v8')??localStorage.getItem('tidewatch.v7')??localStorage.getItem('tidewatch.v6')}
+  try{raw=localStorage.getItem(saveKey)??localStorage.getItem('tidewatch.v14.base')??localStorage.getItem('tidewatch.v13.base')??localStorage.getItem('tidewatch.v12')??localStorage.getItem('tidewatch.v11')??localStorage.getItem('tidewatch.v10')??localStorage.getItem('tidewatch.v9')??localStorage.getItem('tidewatch.v8')??localStorage.getItem('tidewatch.v7')??localStorage.getItem('tidewatch.v6')}
   catch{storageOK=false}
   if(raw){
     try{journal=Save.decode(raw)}
@@ -33,6 +33,7 @@ function loadSlot(id){
   reset(trial?trials[trial].map:id,trial,journal.runs[id]);
 }
 function logProgress(event,value){
+  if(event==='end')game.portResult=Waters.settle(journal,game);
   if(event==='clear'||event==='end'&&game.state==='won')Save.award(journal,game);
   if(event==='end'&&game.depth)journal.highScore=Math.max(journal.highScore,game.depth.score);
   if(event==='gift'&&!journal.gifts.includes(value))journal.gifts.push(value);
@@ -59,7 +60,7 @@ function fileAction(val){
     saveNow();
     const a=document.createElement('a');
     a.href=URL.createObjectURL(new Blob([JSON.stringify({...journal,forbidden:Sea.data()})],{type:'application/json'}));
-    a.download='Tidewatch-V14.json';a.click();
+    a.download='Tidewatch-V15.json';a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),5000);
   }else if(val==='import'){
     $('file').value='';$('file').click();

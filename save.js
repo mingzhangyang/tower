@@ -2,11 +2,12 @@
 // regain object identity on load. Particles and audio are intentionally transient.
 const Save=(()=>{
   const sim=typeof module==='undefined'?{War,Battle,Resonance,Hero,beasts,branches,Voyage,winds,bossKind,Expedition,ports}:require('./battle');
+  const waters=typeof module==='undefined'?Waters:require('./waters');
   const equipment=typeof module==='undefined'?Armory:require('./armory');
   const fleetAPI=typeof module==='undefined'?Fleet:require('./fleet');
   const slots=['caldera','isle','trial5','trial6','trial7','abyss','trial8','expedition','trial12','strait','trial21'];
   const key=g=>g.expedition?'expedition':g.trial?'trial'+g.trial:g.stage.id;
-  const fresh=()=>({version:12,pairedWaves:0,lineup:[0,1],fleet:fleetAPI.fresh(),medals:Array(16).fill(0),furthest:0,deepest:0,highScore:0,discovered:[],visited:[],last:'expedition',runs:{},mastery:[0,0,0,0],gifts:[],wins:[],
+  const fresh=()=>({version:12,waters:waters.fresh(),pairedWaves:0,lineup:[0,1],fleet:fleetAPI.fresh(),medals:Array(16).fill(0),furthest:0,deepest:0,highScore:0,discovered:[],visited:[],last:'expedition',runs:{},mastery:[0,0,0,0],gifts:[],wins:[],
     records:{strait:{wave:0,life:0},isle:{wave:0,life:0},caldera:{wave:0,life:0}},settings:null});
   const stars=life=>life===20?3:life>=10?2:life>0?1:0;
   function award(book,g){
@@ -311,6 +312,7 @@ const Save=(()=>{
       b.fleet={...amounts(f),active:int(f.active,3),levels:list(f.levels,4,4).map(n=>int(n,5,1)),
         tech:list(f.tech,3,3).map(n=>int(n,8)),legacy:f.legacy===null?null:amounts(f.legacy)};
     }else fleetAPI.migrate(b);
+    if(raw.waters!==undefined)b.waters=waters.decode(raw.waters);
     if(raw.armory!==undefined)b.armory=equipment.decode(raw.armory);
     return b;
   }

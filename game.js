@@ -625,6 +625,7 @@ function show(which){
     row(btn('maps','地图与试炼'),btn('collection','遗物图鉴'),btn('reset','再战一次',won&&!game.trial?'blue':'gold'),won&&!game.trial?btn('descend','进军深渊','gold'):'');
   }
   if(which==='maps'||which==='journal')html=btn('home','‹ 母港','navyBtn atlasHome')+html;
+  if(game.portResult&&(which==='won'||which==='lost'))html=btn('world',game.portResult+' · 海图','navyBtn atlasHome')+html;
   if(which==='won')html='<b>'+income(game.payout)+'</b><br>'+html;
   dialog.innerHTML=html+close;
   if(which==='intel'&&game.ship)artReady.then(()=>{const c=dialog.querySelector('canvas');if(c)warChart(c)});

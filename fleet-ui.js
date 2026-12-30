@@ -1,8 +1,9 @@
-const fleetViews=['home','dockyard','research','captain','tavern','workshop'];
+const fleetViews=['home','dockyard','research','captain','tavern','workshop','world'];
 let vessel=0,branch=0;
 const fleetImage=i=>'<img src="'+artURL('ship'+i)+'" alt="">';
 const income=a=>'星砂 +'+a.sand+(a.crystal?'　龙晶 +'+a.crystal:'')+'　经验 +'+a.xp;
 function fleetPanel(view){
+  if(view==='world')return WorldMap.panel();
   if(view==='tavern')return tavernPanel();
   const f=journal.fleet,id=f.active,rank=Fleet.level(f),ship=Fleet.ships[id];
   const home=view==='home';
@@ -25,7 +26,7 @@ function fleetPanel(view){
   if(view==='workshop')body=Workshop.panel();
   else if(home){
     const resume=finished()?'查看战报':game.atSea?'远征海图':game.state==='fight'?'继续战斗':game.locationName;
-    body=action('forbidden','<i></i><strong>禁忌之门</strong>','deepGate')+action('deepLab','深渊研究所','deepLab')+action('journal','<img src="'+artURL('port0')+'" alt=""><strong>航海日志</strong>','station beacon')+
+    body=action('world','世界海图　›','gold worldLink')+action('forbidden','<i></i><strong>禁忌之门</strong>','deepGate')+action('deepLab','深渊研究所','deepLab')+action('journal','<img src="'+artURL('port0')+'" alt=""><strong>航海日志</strong>','station beacon')+
       action('research','<img src="'+artURL('port2')+'" alt=""><strong>潮汐研究所　'+f.tech.reduce((a,b)=>a+b,0)+'/24</strong>','station lab')+
       action('dockyard','<i></i>'+fleetImage(id)+'<strong>旗舰船坞　›</strong>','station moored')+
       '<div class="fleetBar"><div><b>'+ship[0]+'　Lv.'+f.levels[id]+'</b>　'+ship[1]+'<small>'+ship[2](f.levels[id])+'</small></div>'+
@@ -58,6 +59,7 @@ function fleetPanel(view){
   return '<div class="oceanMap fleetScene'+(reduced?' calm':'')+'" style="background-image:url('+artURL('ocean')+')">'+header+body+'</div>';
 }
 function fleetAction(val){
+  if(WorldMap.handle(val))return true;
   if(Workshop.handle(val))return true;
   const f=journal.fleet;
   if(val==='dockyard'){vessel=f.active;show(val)}

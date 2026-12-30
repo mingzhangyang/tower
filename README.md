@@ -1,10 +1,20 @@
-# 潮汐防线 · V14 传奇锻造
+# 潮汐防线 · V15 大航海时代
 
 [V13.1 在线试玩 · 禁忌之门](https://tidewatch-abyss-131.wenjuan-bu-0596.chatgpt.site/?map=forbidden)　·　[迷雾女王](https://tidewatch-abyss-131.wenjuan-bu-0596.chatgpt.site/?trial=queen)　·　[沉海暴君](https://tidewatch-abyss-131.wenjuan-bu-0596.chatgpt.site/?trial=tyrant)　·　[深渊意志](https://tidewatch-abyss-131.wenjuan-bu-0596.chatgpt.site/?trial=will)　·　[版本记录](CHANGELOG.md)　·　[开发路线图](ROADMAP.md)
 
+## V15 · 双潮海峡
+
+运行 `python -m http.server 3000`，打开[本地母港](http://localhost:3000/) 的「世界海图」。也可运行 `python pack.py Tidewatch-15.html` 生成单文件离线版。上方公开试玩仍是 V13.1。
+
+1. 沿金色航道选港，再点「航行」。北线经雪帆湾和霜岩堡，南线经珊瑚滩和雷鸣礁。两条航路都能到达星落港，首次取得该港使用权可领 **36 星砂**。
+2. 在第一港用 2 补给完成委托，到同势力第二港免费结盟并补满物资。也可以攻占港口。开战前查看战败风险，提前派卫队保护要港。
+3. 失港或断粮时点「免费返航」，可重新接洽或改走另一条航路。海图里的「母港」只切换面板。原有「选择海域」、禁忌之门和各模式直达链接仍可用。
+
+详见[补给、争港和驻防规则](PLAYING.md#双潮海峡)与[V15 验收记录](qa/verification-v15.md)。
+
 ## V14 · 为双将锻造装备
 
-运行 `python -m http.server 3000`，打开 [本地母港](http://localhost:3000/) 的「传奇锻造」。也可运行 `python pack.py Tidewatch-14.html` 生成单文件离线版。上方公开试玩仍是 V13.1。
+从母港进入「传奇锻造」。
 
 1. 在左侧选英雄，中间选武器或护符。每件消耗 **12 星砂**，产生一个随机词条。锻造后点「穿戴」，右侧会比较穿戴前后的总加成。重铸立即消耗 **6 星砂**，替换为另一个词条。
 2. 给同一英雄穿上同系列两件，激活套装。破浪适合拦截陆军和舰船，逐风可让近战英雄攻击高空目标。混搭保留单件属性和词条。
@@ -48,17 +58,18 @@
 
 ## 存档与开发
 
-V14 优先读取 `tidewatch.v14.base`。首次运行从 `tidewatch.v13.base` 或 V12 至 V6 兼容档复制，保留原键。母港沿用 V12 结构，新增可选的 `armory` 字段，战局单独保存开战配装。请用 V14 导入带装备的 JSON，旧客户端会忽略新字段。远征、研究、历史、结算流水独立写入 `tidewatch.v13.sea`。母港航海日志导出的 JSON 包含两部分。导入较旧远征档时保留当地已结算流水。仅支持本地单标签页游玩，无跨设备防作弊。离线文件与网页的存储空间通常不同，迁移请用 JSON。
+V15 优先读取 `tidewatch.v15.base`。首次运行从 `tidewatch.v14.base`、`tidewatch.v13.base` 或 V12 至 V6 兼容档复制，保留原键。母港沿用 V12 结构，用 `waters` 保存海图、`armory` 保存装备，战局单独保存开战配装。请用 V15 导入带海图的 JSON，旧客户端会忽略新字段。远征、研究、历史、结算流水独立写入 `tidewatch.v13.sea`。母港航海日志导出的 JSON 包含两部分。导入较旧远征档时保留当地已结算流水。仅支持本地单标签页游玩，无跨设备防作弊。离线文件与网页的存储空间通常不同，迁移请用 JSON。
 
-`forbidden.js` 负责种子流和路线，`pact.js` 管理构筑，`depths.js` 处理交易和故事，`deep-battle.js` 扩展原战斗引擎，`archive.js` 恢复快照和结算，`forbidden-ui.js` 管理界面。保持经典脚本加载顺序，新增脚本须同步维护 `pack.py`。
+`waters.js` 管理航路、势力和港口，`waters-ui.js` 渲染海图。`forbidden.js` 负责种子流和路线，`pact.js` 管理构筑，`depths.js` 处理交易和故事，`deep-battle.js` 扩展原战斗引擎，`archive.js` 恢复快照和结算，`forbidden-ui.js` 管理界面。保持经典脚本加载顺序，新增脚本须同步维护 `pack.py`。
 
 ```sh
-node --test test.js twins.test.js war.test.js forbidden.test.js polish.test.js armory.test.js
+node --test test.js twins.test.js war.test.js forbidden.test.js polish.test.js armory.test.js waters.test.js
 node forbidden-balance.js
 node abyss-matrix.js > encounters.csv
-python pack.py Tidewatch-14.html
+python pack.py Tidewatch-15.html
 python -m http.server 3000
 # 在另一终端运行，需要 Chromium 和 Playwright
+python waters_smoke.py
 python armory_smoke.py
 python forbidden_smoke.py
 python forbidden_run.py
@@ -115,7 +126,7 @@ python polish_smoke.py
 
 ## 存档与验证
 
-同源首次运行自动迁移 V11，写入 `tidewatch.v12`，旧键保持不变。新地图和试炼各有独立存档。切换网址、浏览器或离线文件前请在原版航海日志导出 JSON，再在新版导入。设置提供减少动态效果和低画质，后者降低内部渲染分辨率、粒子上限和环境细节。
+V12 同源首次运行自动迁移 V11，写入 `tidewatch.v12`，旧键保持不变。新地图和试炼各有独立存档。切换网址、浏览器或离线文件前请在原版航海日志导出 JSON，再在新版导入。设置提供减少动态效果和低画质，后者降低内部渲染分辨率、粒子上限和环境细节。
 
 `war.js` 负责航道、索敌、海空敌人、武器、旗舰和方舟行为。`war-view.js` 负责地图动态、舰体和飞行部件、预警、战场情报与音效。战斗沿用 `battle.js` 的固定 60 Hz 时间步，实际画面帧率取决于设备。可执行下列命令进行回归。浏览器测试需要本地 Chromium 和 Python Playwright。
 
@@ -233,7 +244,7 @@ python3 war_smoke.py
 
 在设置、暂停菜单或英雄港湾打开「航海日志」。熟练度按每位英雄成功守住的波数累计，战役与试炼都计入。日志还保留试炼胜利、收集过的赐福、每张地图的最佳波次和通关生命。通关获一星，灯塔剩余生命至少 10 点获两星，满血获三星。
 
-- 自动存档使用当前浏览器的 localStorage，键名为 `tidewatch.v12`。首次升级会依次查找同一浏览器和网址下的 `tidewatch.v11`、`tidewatch.v10`、`tidewatch.v9`、`tidewatch.v8`、`tidewatch.v7` 和 `tidewatch.v6`，读取前一版进度并保留旧记录。也可以手动导入 V6 至 V12 的 JSON。远征路径、雷印目标与落雷倒计时、星门倒计时、精英状态、星核和星炉等级都能恢复。待选遗物、重抽状态、临时效果和共鸣计时都随局保存。战斗中约每 1.5 秒保存，也会在暂停、切换地图及离开页面时保存。战斗读档后先暂停，赐福三选一会保留原选项。重新开始只重置当前这一局。
+- 自动存档使用当前浏览器的 localStorage，当前键名为 `tidewatch.v15.base`，兼容旧档，详见[存档与开发](#存档与开发)。远征路径、雷印目标与落雷倒计时、星门倒计时、精英状态、星核和星炉等级都能恢复。待选遗物、重抽状态、临时效果和共鸣计时都随局保存。战斗中约每 1.5 秒保存，也会在暂停、切换地图及离开页面时保存。战斗读档后先暂停，赐福三选一会保留原选项。重新开始只重置当前这一局。
 - 开启无痕模式、禁用网站存储、清理浏览器数据、更换网址或移动离线文件都可能影响读档。换设备或从预览版切换到离线版时，请先在日志中导出 JSON，再在新环境导入。导入经过校验和确认后覆盖所有本地记录。浏览器无法写入时仍可手动导出。
 - 局内等级与专精随本局保存。开启新战役时从 1 级开始，解锁、熟练度和通关记录保留。
 
