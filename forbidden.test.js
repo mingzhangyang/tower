@@ -13,3 +13,15 @@ for(let s=0;s<1000;s++){
  })
 }
 console.log('1000 deterministic charts passed')
+const P=require('./pact'),Deep=require('./deep-battle'),fleet=require('./fleet')
+function fixture(){
+ let r=F.create('test');F.enter(r,0);r.fleet=fleet.fresh();r.team=[0,1];return r
+}
+P.contracts.forEach((c,i)=>{
+ let r=fixture();assert(P.sign(r,i));assert(P.bad(r,i))
+ let g=new Deep(r);g.progress(i,c[4]);assert(!g.bad(i)&&g.pact(i))
+})
+P.combos.forEach(([,id,c],i)=>{
+ let r=fixture();P.give(r,id);if(c>=0)P.sign(r,c);assert(r.links.includes(i))
+})
+console.log('pact transitions and pairings passed')

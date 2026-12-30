@@ -72,7 +72,7 @@ function makeHeroes(dist,bossKind){
       this.face=to.x>=from.x?1:-1;
       this.jump=null;this.holding=[];
       if(g.state==='ready')Object.assign(this,to);
-      else this.jump={from,to,time:0,duration:.25+dist(from,to)/1250};
+      else this.jump={from,to,time:0,duration:(.25+dist(from,to)/1250)*(g.chill||1)};
       g.modified=true;g.emit('rally',to,this);
       return true;
     }
@@ -83,7 +83,7 @@ function makeHeroes(dist,bossKind){
       foes.sort((a,b)=>g.remaining(a)-g.remaining(b));
       const target=foes[0];
       if(this.id===2&&!this.coverage(g))return false;
-      this.cd=this.cooldown;
+      this.cd=this.cooldown;g.invoke?.(this);
       this.face=target.x>=this.x?1:-1;
       switch(this.id){
         case 0:{

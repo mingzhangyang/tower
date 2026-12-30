@@ -362,11 +362,12 @@ class Battle{
       price:Math.round(base.cost*(lv+1)*.9),refund:Math.floor(t.spent*(this.tech(2,3)?.85:.75))
     };
   }
+  cost(type){return towers[type].cost}
   build(i,type){
-    if(this.slots[i]||this.gold<towers[type].cost)return false;
+    const cost=this.cost(type);if(this.slots[i]||this.gold<cost)return false;
     this.modified=true;
     this.slots[i]=newTower(type);
-    this.gold-=towers[type].cost;this.emit('build',this.pads[i]);return true;
+    this.gold-=cost;this.emit('build',this.pads[i]);return true;
   }
   upgrade(i,branch=null){
     const t=this.slots[i];
@@ -583,7 +584,7 @@ class Battle{
   }
   chain(t,from,st,target){
     const boost=this.boons.has(3),long=st.key==='forked',focus=st.key==='prism';
-    const count=focus?1:3+(boost?2:0)+(long?3:0);
+    const count=focus?1:3+(this.extraChain||0)+(boost?2:0)+(long?3:0);
     const points=[from],seen=new Set();
     if(focus){
       t.charge=t.lock===target.id?Math.min(4,t.charge+1):0;
@@ -739,7 +740,7 @@ class Battle{
       let burn=0;
       for(const pool of this.pools)if(War.space(e,pool)<pool.radius)burn=Math.max(burn,pool.dps);
       if(burn)this.damage(e,burn*dt);
-      if(e.poison){this.damage(e,e.venom*dt*(this.tech(1,6)?1.15:1)*(this.boons.has(2)?2:1))}
+      if(e.poison){this.damage(e,(this.toxin||1)*e.venom*dt*(this.tech(1,6)?1.15:1)*(this.boons.has(2)?2:1))}
       else e.venom=0;
       if(e.hp<=0)continue;
       if(e.kind>=9&&e.kind<=11)eliteStep(this,e,dt);
@@ -770,7 +771,7 @@ class Battle{
       }
       if(e.lane==null&&e.s<this.stage.fork)e.route=this.stage.high;
       if(e.s>=e.route.length){
-        e.hp=0;this.life=Math.max(0,this.life-e.loss);this.emit('leak',e);
+        e.hp=0;this.life=Math.max(0,this.life-e.loss);this.rescue?.();this.emit('leak',e);
         if(!this.life||(this.trial&&e.kind===this.trial)){this.state='lost';this.emit('end');return}
       }else {Object.assign(e,e.route[Math.floor(e.s)]);if(e.lane!=null)War.position(this,e,dt)}
     }
@@ -812,11 +813,11 @@ class Battle{
       if(this.duo){this.duo.finish(this);this.duo.cd=Math.max(0,this.duo.cd-8)}
       this.fleetCD=Math.max(0,this.fleetCD-8);
       if(this.tech(2,8)&&!this.trial&&this.wave%3===0)this.life=Math.min(20,this.life+1);
-      if(this.trial||!this.depth&&this.wave===10){this.state='won';this.emit('end');return}
+      if(this.trial||!this.depth&&this.wave===(this.limit||10)){this.state='won';this.emit('end');return}
       this.depth?.clear(this);this.expedition?.clear(this);
       const reward=55+(this.tech(2,1)?10:0)+(this.tech(2,5)?15:0)+Math.min(this.wave,10)*5;
       this.gold+=reward;this.skill=Math.max(0,this.skill-8);
-      this.state=this.wave<=9&&this.wave%3===0?'pick':'ready';this.wave++;
+      this.state=!this.limit&&this.wave<=9&&this.wave%3===0?'pick':'ready';this.wave++;
       this.prepareTide();
       if(this.state==='pick'){
         const choices=gifts.map((_,j)=>j).filter(j=>!this.boons.has(j));
@@ -829,4 +830,4 @@ class Battle{
   }
 }
 
-if(typeof module!=='undefined')module.exports={War,Battle,Resonance,bonds,match,Expedition,ports,Depth,bossKind,bossAt,abyssWave,Voyage,relics,schools,encounters,winds,Hero,roster,landing,stages,trials,beasts,mountFrame,muzzle,mountIndex,branches,reactions,newTower,pads,road,waves,causeway,fork,bridgeEnd,onBridge,tidePeriod,surgeLock};
+if(typeof module!=='undefined')module.exports={sampleRoad,War,Battle,Resonance,bonds,match,Expedition,ports,Depth,bossKind,bossAt,abyssWave,Voyage,relics,schools,encounters,winds,Hero,roster,landing,stages,trials,beasts,mountFrame,muzzle,mountIndex,branches,reactions,newTower,pads,road,waves,causeway,fork,bridgeEnd,onBridge,tidePeriod,surgeLock};

@@ -176,11 +176,11 @@ function makeWar(sample,dist,boss){
     }
     if(id===3)for(const e of g.enemies)if(dist(f,e)<540)e.reveal=2;
     if((f.cd-=dt)<=0){
-      const e=g.enemies.filter(e=>e.hp>0&&!e.hidden&&(sea(e)||id===2&&e.air)&&space(e,f)<575)
+      const e=g.enemies.filter(e=>e.hp>0&&!e.hidden&&(sea(e)||(id===2||g.flak)&&e.air)&&space(e,f)<575)
         .sort((a,b)=>g.remaining(a)-g.remaining(b))[0];
       if(!e)return;
       const p={x:f.x+(f.gun-1)*37,y:f.y-43};
-      const power=(16+4*(g.fleet?.levels[id]||1))*(g.team.some(h=>h.boost)?1.7:1);
+      const power=(g.flak?1.6:1)*(16+4*(g.fleet?.levels[id]||1))*(g.team.some(h=>h.boost)?1.7:1);
       launch(g,p,e,['flame','frost','bolt','ghost'][id],power*(id===0?1.5:1));
       if(id===3)launch(g,{x:p.x-112,y:p.y+30},e,'ghost',power*.6);
       g.emit('ordnance',p,'broadside');
