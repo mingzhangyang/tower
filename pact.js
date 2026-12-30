@@ -30,7 +30,15 @@ function give(r,i){
  r.bag.push(i);r.found=[...new Set([...(r.found||[]),i])];links(r);return true
 }
 function pool(r,n,quality,key='loot'){
- return F.sample(r,key,relics.map((_,i)=>i).filter(i=>!r.bag.includes(i)&&(quality==null?i!==23||r.tech.includes(0):grade(i)===quality)),n)
+ const available=relics.map((_,i)=>i).filter(i=>!r.bag.includes(i)&&(quality==null?i!==23||r.tech.includes(0):grade(i)===quality))
+ const picks=F.sample(r,key,available,n)
+ // Only bias the last slot of an ordinary drop; shops and forge have their own streams.
+ if(key==='loot'&&n===3&&quality==null){
+  const pairs=combos.filter(([,id,c])=>c>=0&&has(r,c)&&available.includes(id)).map(v=>v[1])
+  if(pairs.length&&!picks.some(id=>pairs.includes(id))&&F.roll(r,'pair',3)!==0)
+   picks[2]=pairs[F.roll(r,'pair',pairs.length)]
+ }
+ return picks
 }
 function sign(r,i){
  if(!contracts[i]||has(r,i)||active(r).length>=3||i===11&&r.bag.length>=9)return false

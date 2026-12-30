@@ -71,7 +71,7 @@ const DeepBattle=(()=>{
      if(n.type===2&&j===this.limit-1)s='00DHHL'+s.slice(5)
      // Keep the first two difficulties accessible. Later chapters compress escorts.
      const pressure=Math.max(0,r.d-2)
-     return [s,1.08-c*.055-pressure*.036,1+j*.42+c*.48+r.d*.06+n.type*.22+r.risk*.21+pressure*c*.105]
+     return [s,1.08-c*.055-pressure*.036-Math.max(0,r.d-6)*.027,1+j*.42+c*.48+r.d*.06+n.type*.22+r.risk*.21+pressure*c*.105]
     })
     if(this.item(20))r.life=Math.min(20,r.life+2)
     if(this.bad(0))r.life=Math.max(1,r.life-(r.d>=7?2:1))
@@ -84,10 +84,10 @@ const DeepBattle=(()=>{
    super.spawnEnemy(k,m)
    const e=this.enemies.at(-1),r=this.r
    if(k===21){
-    e.name=F.bosses[this.chapter];e.speed=36;e.cd=2;e.turn=0;e.size=280
-    e.hp=e.max=Math.round((r.trial?5000:5200+this.chapter*2600)*(1+r.risk*.12+r.d*.035+Math.max(0,r.d-3)*.105))
+    e.name=F.bosses[this.chapter];e.speed=36+Math.max(0,r.d-5)*(this.chapter===1?3.5:2);e.cd=2;e.turn=0;e.size=280
+    e.hp=e.max=Math.round((r.trial?5000:5200+this.chapter*2600)*(1+r.risk*.12+r.d*.035+Math.max(0,r.d-3)*.105+Math.max(0,r.d-6)*.17))
     e.parts=this.chapter===1?Array(2).fill(e.hp*.14):[]
-    if(this.chapter===1)e.shield=e.max*.15
+    if(this.chapter===1)e.shield=e.max*(.15+Math.max(0,r.d-3)*.025)
    }else if(r.d>=2&&this.chance(23)){
     if(this.chance(50))e.speed*=1.22
     else e.shield=(e.shield||0)+e.hp*.25
