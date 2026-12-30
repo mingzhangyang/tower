@@ -45,3 +45,14 @@ for(let i=0;i<12;i++){
  assert.equal(b.phase,2);assert.equal(observed,i)
  b.hp=b.max*.3;b.cd=0;g.lord(b,.01);assert.equal(b.phase,3)
 }
+const A=require('./archive')
+{
+ const r=fixture();r.phase='battle';r.id='abc'
+ const g=new Deep(r);g.build(3,3);g.start()
+ for(let i=0;i<550;i++)g.tick(1/60)
+ const h=A.resume(structuredClone(r),A.snapshot(g))
+ for(let i=0;i<330;i++){h.tick(1/60);g.tick(1/60)}
+ assert.deepEqual(A.snapshot(h),A.snapshot(g))
+ const a=A.fresh();r.pending=17;const copy=structuredClone(r)
+ assert(A.settle(a,r,'lost'));assert(!A.settle(a,copy,'lost'));assert.equal(a.crystals,8)
+}
