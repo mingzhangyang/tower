@@ -339,8 +339,8 @@ function sync(){
   $('boss').hidden=!boss;
   if(boss){
     const bar=$('boss'),status=bar.querySelector('small');
-    if(bar.dataset.kind!==String(boss.kind)){
-      bar.dataset.kind=boss.kind;
+    if(bar.dataset.kind!==[boss.kind,game.chapter].join()){
+      bar.dataset.kind=[boss.kind,game.chapter].join();
       bar.querySelector('img').src=artURL(game.r?'lord'+game.chapter:'e'+boss.kind);
       bar.querySelector('b').textContent=boss.name;
       status.hidden=boss.kind===5;

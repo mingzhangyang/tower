@@ -52,7 +52,7 @@ function makeWar(sample,dist,boss){
      ['mine','连环水雷','航道伏击',.52,1.35,'沿航道部署三枚水雷，接近或相邻爆炸时引爆'],
      ['sonar','深渊声呐','声波探测',.48,.87,'范围探测潜艇，舰船易伤 3 秒']]
   ].map(row=>row.map(([key,name,role,power,delay,desc])=>({key,name,role,power,delay,desc})));
-  const space=(a,b)=>Math.hypot(dist(a,b),(a.z||0)-(b.z||0));
+  const space=(a,b)=>Math.sqrt(dist(a,b)**2+((a.z||0)-(b.z||0))**2);
   const wind=g=>Math.floor(g.clock/8)%2?-1:1;
   const sea=e=>e.kind>=13&&!e.air;
   const point=e=>({x:e.x,y:e.y-(e.z||0)-e.size*(e.kind===21?.18:.38)});

@@ -169,7 +169,7 @@ const DeepBattle=(()=>{
    }
   }
   damage(e,n,src,from){
-   if(e.hp<=0)return
+   if(e.hp<=0||!Number.isFinite(n)||n<=0)return
    if(src==='hero')n*=(this.pact(9)?1.7:1)*(this.r.heroBoost?1.4:1)
    if(src==='cannon'){
     if(this.item(22))e.ember=3
@@ -178,6 +178,7 @@ const DeepBattle=(()=>{
    if(src==='ice'&&this.link(7)&&this.chance(20))this.immobilize(e,'frozen',.8)
    if(e.hp<=0)return
    if(e.kind===21&&this.chapter===2)n*=1+Math.min(.45,(Object.keys(this.r.curses).length-P.active(this.r).length)*.09)
+   const serial=this.kills
    super.damage(e,n,src,from)
    if(e.hp>0)return
    if(e.kind!==21)this.lastDead=e.kind
@@ -190,7 +191,7 @@ const DeepBattle=(()=>{
     this.progress(3)
     if(this.link(8))for(const v of this.enemies)if(Math.hypot(v.x-e.x,v.y-e.y)<180){v.poison=4;v.venom=Math.max(v.venom,24)}
    }
-   if(this.item(16)&&this.kills%10===0||this.pact(6)&&this.chance(18))this.summon(16)
+   if(this.item(16)&&(serial+1)%10===0||this.pact(6)&&this.chance(18))this.summon(16)
    if(!e.child&&e.kind!==21&&this.enemies.length<65){
     if(this.bad(6)&&this.chance(28))this.child(e,e.kind,true)
     else if(this.bad(3)&&this.chance(22))this.child(e,0,false)
@@ -250,7 +251,7 @@ const DeepBattle=(()=>{
    if(this.state!=='fight')return
    const t=++this.ticks,first=this.enemies.find(e=>e.hp>0)
    if(this.item(0)&&t%30===1)for(const e of this.enemies){
-    const a=e.past??=[];a.push(e.s);if(a.length>8)a.shift()
+    const a=e.past??=[];a.push(e.s);if(a.length>9)a.shift()
    }
    if(this.bad(4)&&t%600===480)this.warning=F.roll(this.r,'combat',8)
    if(this.warning!=null&&t%600===0){

@@ -1,6 +1,6 @@
 // World coordinates are measured on the island, with foreshortening on the y axis.
 const squash=.76;
-const dist=(a,b)=>Math.hypot(a.x-b.x,(a.y-b.y)/squash);
+const dist=(a,b)=>Math.sqrt((a.x-b.x)**2+((a.y-b.y)/squash)**2);
 const bossKind=kind=>(kind>=5&&kind<=8)||kind===12||kind===21;
 // The spawn string stores one base-36 digit per enemy (A priest, B eel, C dragon).
 const spawnCode=kind=>kind.toString(36).toUpperCase();
@@ -791,16 +791,25 @@ class Battle{
       const haste=smith?1+(smith.path===1?.9:.5)*smith.factor:1;
       t.cd-=dt*(this.voyage?.fury?1.5:1)*Math.max(haste,this.duo?.haste(this.pads[i])||1);
       const rotating=mountIndex(t)>=0||t.type>=4;
-      if(t.cd>0&&!rotating)return;
+      if(t.cd>0&&(!rotating||t.recoil>.11))return;
+      // During reload only the best target matters. Preserve stable tie order.
+
       const st=this.stats(t),p=this.pads[i];
       const allowed=e=>War.eligible(e,t,st.key,smith);
       const range=e=>st.range+(this.ship&&i===3&&e.air?105:0);
-      const targets=this.enemies.filter(e=>e.hp>0&&allowed(e)&&War.space(e,p)<range(e));
-      targets.sort((a,b)=>War.compare(this,t,st.key,a,b));
-      if(t.cd<=0&&targets.length)return this.fire(t,p,st,targets);
+      const targets=t.cd<=0?[]:null;
+      let aim,near;
+      for(const e of this.enemies){
+        if(e.hp<=0||!allowed(e))continue;
+        const gap=War.space(e,p)-range(e);
+        if(gap<0){
+          if(targets)targets.push(e);
+          else if(!aim||War.compare(this,t,st.key,e,aim)<0)aim=e;
+        }else if(!near&&gap<64)near=e;
+      }
+      if(targets?.length)return this.fire(t,p,st,targets.sort((a,b)=>War.compare(this,t,st.key,a,b)));
       if(!rotating||t.recoil>.11)return;
-      // Track during reload, and pre-aim as the next target approaches.
-      const aim=targets[0]||this.enemies.find(e=>e.hp>0&&allowed(e)&&War.space(e,p)<range(e)+64);
+      aim ||= near;
       if(!aim)return;
       const delta=bearingTo(p,aim)-t.bearing,step=dt*(t.type===2?15:10);
       t.bearing+=Math.max(-step,Math.min(step,Math.atan2(Math.sin(delta),Math.cos(delta))));

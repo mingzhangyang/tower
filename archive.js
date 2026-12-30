@@ -7,12 +7,13 @@ const Archive=(()=>{
  const fresh=()=>({version:13,crystals:0,best:0,wins:0,danger:1,highest:0,tech:[],found:[],seen:[],pure:[],lords:[],history:[],paid:[],volume:.32,effects:1})
  function snapshot(g){
   const s=S.snapshot(g)
-  for(const k of extra)if(g[k]!=null)s[k]=g[k]
-  return JSON.parse(JSON.stringify(s))
+  for(const k of extra)if(g[k]!=null)s[k]=structuredClone(g[k])
+  return s
  }
  function resume(r,s,emit){
   const g=new Deep(r,emit)
   if(!s)return g
+  s=structuredClone(s)
   for(const k of [...extra,...'ship ice mines rounds fleetCD state wave gold life kills clock uid spawn timer skill wireCD modified reactions tide second slots pools'.split(' ')])
    if(s[k]!=null)g[k]=s[k]
   for(const k of ['hero','mate','duo','voyage'])if(s[k])Object.assign(g[k],s[k])
@@ -38,9 +39,9 @@ const Archive=(()=>{
   return true
  }
  function settle(a,r,result){
-  if(!r||a.paid.includes(r.id)||r.phase==='done')return false
+  if(!r||!r.id||r.trial||!['lost','leave','win'].includes(result)||a.run&&a.run.id!==r.id||a.paid.includes(r.id)||r.phase==='done')return false
   if(result==='win'&&(r.path.length!==12||r.phase!=='exit'))return false
-  if(result==='leave'&&r.phase!=='exit')return false
+  if(result==='leave'&&(r.phase!=='exit'||![4,8].includes(r.path.length)))return false
   const gain=result==='lost'?Math.floor(r.pending/2):r.pending
   a.paid.push(r.id);r.phase='done';a.crystals+=gain
   a.best=Math.max(a.best,Math.ceil(r.path.length/4))
