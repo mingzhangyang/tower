@@ -1,7 +1,16 @@
 const Sea=(()=>{
  const F=Forbidden,P=Pact,D=Depths,A=Archive,key='tidewatch.v13.sea'
  let a=A.fresh(),trial,page,zoom=1,dx=0,dy=0,notice='',failed=false
- try{const raw=localStorage.getItem(key);if(raw)a=A.decode(JSON.parse(raw))}catch{failed=true}
+ let previous=null,conflict=false,protectedRaw=false
+ try{previous=localStorage.getItem(key);if(previous)a=A.decode(JSON.parse(previous))}
+ catch{failed=protectedRaw=true}
+ // A tab that has fallen behind must never overwrite a newer checkpoint.
+ function stale(){
+  if(conflict)return true
+  try{conflict=localStorage.getItem(key)!==previous}catch{failed=true}
+  if(conflict)flash('另一页面已更新航程，请刷新本页')
+  return conflict
+ }
  const root=document.createElement('section'),bar=document.createElement('div')
  root.id='deep';bar.id='deepBar';root.hidden=bar.hidden=true
  $('game').append(root,bar)
@@ -18,15 +27,19 @@ const Sea=(()=>{
  const chapter=r=>Math.floor((r.path.length-1)/4)
  function save(){
   if(game?.r&&!trial&&a.run===game.r&&a.run.phase==='battle')a.run.field=A.snapshot(game)
-  if(failed)return
-  try{localStorage.setItem(key,JSON.stringify(a))}catch{failed=true}
+  if(protectedRaw||stale())return
+  try{
+   const raw=JSON.stringify(a)
+   if(raw!==previous)localStorage.setItem(key,raw)
+   previous=raw;failed=false
+  }catch{if(!failed)flash('保存失败 · 请导出航海日志');failed=true}
  }
  function restore(b){
   // A backup cannot roll back the local settlement ledger.
   if(a.paid.length&&a.paid.some(id=>!b.paid.includes(id))){
    if(!a.run&&b.run&&!a.paid.includes(b.run.id))a.run=b.run
   }else a=b
-  failed=false;save()
+  protectedRaw=failed=false;save()
  }
  function start(seed,d,daily=false,boss=-1){
   const fixed=daily||boss>=0,r=F.create(seed,d,fixed?[]:a.tech.slice())
@@ -148,10 +161,11 @@ const Sea=(()=>{
   const r=current(),map=r&&!page&&r.phase==='map'
   const stats=r&&!['gate','lab','history','collection','result'].includes(page)
   root.className=(map?'chart13':page==='gate'?'gate13':!page&&r?.phase==='event'&&r.node.type===5?'shop13':'')+(reduced?' calm':'')
-  root.innerHTML='<article>'+(failed?'无法写入，请导出备份。':'')+(stats?'<div class="dinfo">灯塔 '+(r.phase==='battle'&&game.r===r?game.life:r.life)+'　海币 '+r.cash+'　危险 '+r.d+'　待结 ◆ '+r.pending+'　失败 ◆ '+Math.floor(r.pending/2)+'　永久 ◆ '+a.crystals+'</div>':'')+panel(r)+'</article>'
+  root.innerHTML='<article>'+(conflict?'另一页面已更新航程，请刷新本页。':failed?'无法写入，请导出备份。':'')+(stats?'<div class="dinfo">灯塔 '+(r.phase==='battle'&&game.r===r?game.life:r.life)+'　海币 '+r.cash+'　危险 '+r.d+'　待结 ◆ '+r.pending+'　失败 ◆ '+Math.floor(r.pending/2)+'　永久 ◆ '+a.crystals+'</div>':'')+panel(r)+'</article>'
   if(map)pan()
  }
  function finish(r,result){
+  if(stale())return open('gate')
   if(!A.settle(a,r,result))return
   notice=({win:'穿越深渊',lost:'远征终止',leave:'安全撤离'})[result]+' · 结晶 +'+a.history[0].gain
   open('result')
@@ -167,6 +181,7 @@ const Sea=(()=>{
  function dispatch(action){
   const [op,arg]=action.split(':'),i=Number(arg),r=current(),n=r?.node
   if(op==='home')return home()
+  if(!trial&&stale())return flash('存档已更新，请刷新本页')
   if(op==='gate'&&trial){home();return open('gate')}
   if(['gate','lab','history','collection','bag','forge'].includes(op))return open(op)
   if(op==='study'&&a.crystals>=6&&!a.tech.includes(i)){a.crystals-=6;a.tech.push(i);return open('lab')}

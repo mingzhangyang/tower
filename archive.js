@@ -1,7 +1,6 @@
 // Rebind references by index, including shots in flight and sold towers.
 const Archive=(()=>{
  const node=typeof module!=='undefined'
- const sim=node?require('./battle'):{War,Hero,Resonance,Voyage}
  const Deep=node?require('./deep-battle'):DeepBattle,S=node?require('./save'):Save,P=node?require('./pact'):Pact
  const extra='collapse actions friends ticks attacks leaks watch over lit mist warning reverse lastDead'.split(' ')
  const fresh=()=>({version:13,crystals:0,best:0,wins:0,danger:1,highest:0,tech:[],found:[],seen:[],pure:[],lords:[],history:[],paid:[],volume:.32,effects:1})
@@ -63,11 +62,38 @@ const Archive=(()=>{
    return v
   })
   if(a.version!==13||!Array.isArray(a.paid)||!Number.isSafeInteger(a.crystals)||a.crystals<0)throw Error()
+  const check=ok=>{if(!ok)throw Error('远征存档不完整')}
+  const ids=(list,count)=>Array.isArray(list)&&list.every(i=>Number.isInteger(i)&&i>=0&&i<count)&&new Set(list).size===list.length
+  check(ids(a.tech,8)&&ids(a.found,24)&&ids(a.pure,12)&&ids(a.seen,12)&&ids(a.lords,3))
+  check(Array.isArray(a.history)&&a.paid.every(id=>typeof id==='string'&&id.length))
+  check([a.volume,a.effects].every(v=>Number.isFinite(v)&&v>=0&&v<=1))
+  check(Number.isInteger(a.danger)&&a.danger>=1&&a.danger<=10)
   const r=a.run
   if(r){
-   if(r.map.length!==12||r.bag.length>9||!r.bag.every(i=>Number.isInteger(i)&&P.relics[i])||!Array.isArray(r.path)||r.path.length>12)throw Error()
+   check(typeof r.id==='string'&&r.id.length&&typeof r.seed==='string'&&!r.trial)
+   check(ids(r.team,4)&&[1,2].includes(r.team.length)&&ids(r.bag,24))
+   check(Number.isInteger(r.d)&&r.d>=1&&r.d<=10&&Number.isSafeInteger(r.pending)&&r.pending>=0)
+   check(['initial','map','prepare','event','battle','reward','exit'].includes(r.phase))
+   check(ids(Object.keys(r.curses).map(Number),12)&&P.active(r).length<=3)
+   check(Array.isArray(r.map)&&r.map.length===12&&r.map.every((layer,i)=>
+    Array.isArray(layer)&&[2,3].includes(layer.length)&&layer.every(n=>
+     Number.isInteger(n.type)&&n.type>=0&&n.type<10&&Array.isArray(n.next)&&
+     n.next.every(j=>Number.isInteger(j)&&r.map[i+1]?.[j]))))
+   check(Array.isArray(r.path)&&r.path.length<=12&&r.path.every((j,i)=>
+    Number.isInteger(j)&&r.map[i][j]&&(!i||r.map[i-1][r.path[i-1]].next.includes(j))))
+   check(r.phase!=='map'||r.path.length<12)
+   if(['battle','prepare','reward','event','exit'].includes(r.phase))check(r.path.length)
+   P.links(r)
+   check(r.bag.length<=9)
    if(r.path.length)r.node=r.map[r.path.length-1][r.path.at(-1)]
-   if(r.phase==='battle')resume(structuredClone(r),structuredClone(r.field))
+   if(r.phase==='battle'){
+    const s=r.field
+    check(s&&r.waves?.length===4&&['ready','fight'].includes(s.state)&&s.slots.length===8)
+    check(s.wave>=1&&s.wave<=4&&s.count>=0&&s.count<=s.enemies.length)
+    const g=resume(structuredClone(r),s)
+    check(g.enemies.every(e=>e.route&&Number.isFinite(e.hp+e.x+e.y+e.s)&&e.s>=0&&e.s<e.route.length))
+    check(g.shots.every(v=>v.target?.route&&(v.from||v.tower)))
+   }
    if(a.paid.includes(r.id))a.run=null
   }
   return a
