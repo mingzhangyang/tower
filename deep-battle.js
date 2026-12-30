@@ -35,6 +35,7 @@ const DeepBattle=(()=>{
   constructor(r,emit=()=>{}){
    super(()=>{},'strait')
    this.r=r;this.chapter=Math.floor((r.path.length-1)/4)
+   if(!r.daily&&!r.trial)this.armory=r.armory
    this.fleet=r.fleet;this.deploy(...r.team)
    this.voyage=new B.Voyage();this.voyage.owned=r.legacy||[]
    this.life=r.life;this.gold=650+(r.bank||0);this.actions=[];this.friends=[]

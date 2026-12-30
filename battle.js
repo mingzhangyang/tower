@@ -267,6 +267,7 @@ class Battle{
   // transient battlefield state, route coordinates and completed chests behind.
   descend(previous){
     if(!this.depth||this.wave!==1||this.state!=='ready'||this.clock||previous.state!=='won'||previous.trial||previous.depth||previous.expedition)return false;
+    this.armory=previous.armory;
     if(previous.mate){
       this.deploy(previous.hero.id,previous.mate.id);
       this.duo.energy=previous.duo.energy;this.duo.cd=previous.duo.cd;

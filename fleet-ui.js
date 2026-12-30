@@ -1,4 +1,4 @@
-const fleetViews=['home','dockyard','research','captain','tavern'];
+const fleetViews=['home','dockyard','research','captain','tavern','workshop'];
 let vessel=0,branch=0;
 const fleetImage=i=>'<img src="'+artURL('ship'+i)+'" alt="">';
 const income=a=>'星砂 +'+a.sand+(a.crystal?'　龙晶 +'+a.crystal:'')+'　经验 +'+a.xp;
@@ -13,7 +13,7 @@ function fleetPanel(view){
   const captain=action('captain','<img src="'+artURL('h0')+'" alt=""><div>舰长 Lv.'+rank+
     '<div class="rankMeter"><i style="width:'+xp+'%"></i></div></div>','navyBtn admiral');
   const funds=action('captain','<b>✦ 星砂　'+f.sand+'</b><span>◆ 龙晶　'+f.crystal+'</span>','navyBtn funds');
-  const title=['舰队母港','旗舰船坞','潮汐研究所','舰长履历'][fleetViews.indexOf(view)];
+  const title=['舰队母港','旗舰船坞','潮汐研究所','舰长履历','','传奇锻造'][fleetViews.indexOf(view)];
   const header='<div class="fleetTop">'+(home?captain:back)+funds+'</div><div class="chartTitle"><h1>'+title+'</h1></div>';
   function purchase(isShip,index){
     const q=Fleet.quote(f,isShip,index);
@@ -22,13 +22,14 @@ function fleetPanel(view){
       action(isShip?'refit':'study',q.reason||(isShip?'升级旗舰':'研究科技'),'gold',!!q.reason);
   }
   let body='';
-  if(home){
+  if(view==='workshop')body=Workshop.panel();
+  else if(home){
     const resume=finished()?'查看战报':game.atSea?'远征海图':game.state==='fight'?'继续战斗':game.locationName;
     body=action('forbidden','<i></i><strong>禁忌之门</strong>','deepGate')+action('deepLab','深渊研究所','deepLab')+action('journal','<img src="'+artURL('port0')+'" alt=""><strong>航海日志</strong>','station beacon')+
       action('research','<img src="'+artURL('port2')+'" alt=""><strong>潮汐研究所　'+f.tech.reduce((a,b)=>a+b,0)+'/24</strong>','station lab')+
       action('dockyard','<i></i>'+fleetImage(id)+'<strong>旗舰船坞　›</strong>','station moored')+
       '<div class="fleetBar"><div><b>'+ship[0]+'　Lv.'+f.levels[id]+'</b>　'+ship[1]+'<small>'+ship[2](f.levels[id])+'</small></div>'+
-      action('tavern','英雄酒馆','navyBtn')+action('maps','选择海域','blue')+action('returnRun',resume+'　›','gold')+'</div>'+
+      action('workshop','传奇锻造','navyBtn')+action('tavern','英雄酒馆','navyBtn')+action('maps','选择海域','blue')+action('returnRun',resume+'　›','gold')+'</div>'+
       (f.legacy?action('captain','历史补给已到账　›','legacy'):'');
   }else if(view==='dockyard'){
     const [name,skill,desc]=Fleet.ships[vessel],n=f.levels[vessel];
@@ -57,6 +58,7 @@ function fleetPanel(view){
   return '<div class="oceanMap fleetScene'+(reduced?' calm':'')+'" style="background-image:url('+artURL('ocean')+')">'+header+body+'</div>';
 }
 function fleetAction(val){
+  if(Workshop.handle(val))return true;
   const f=journal.fleet;
   if(val==='dockyard'){vessel=f.active;show(val)}
   else if(val==='returnRun')dismiss();

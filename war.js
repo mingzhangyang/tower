@@ -113,7 +113,7 @@ function makeWar(sample,dist,boss){
       g.emit('field',p,key,st.range);
       for(const v of targets){
         if(key==='sonar'){v.reveal=4;v.hidden=false;v.exposed=3}
-        if(v.air)v.low=3;
+        if(v.air)v.low=Math.max(v.low,3);
         g.shock(v,st.dmg,p);
       }
     }else if(key==='mine'){
@@ -204,7 +204,7 @@ function makeWar(sample,dist,boss){
     if(g.lord&&e.kind===21)return g.lord(e,dt)
     const k=e.kind;
     e.age+=dt;
-    if(k===17&&e.route.length-e.s<320)e.low=3;
+    if(k===17&&e.route.length-e.s<320)e.low=Math.max(e.low,3);
     for(const key of ['reveal','low','fire'])e[key]=Math.max(0,e[key]-dt);
     if(sea(e)&&g.ice.some(p=>dist(p,e)<p.radius)){
       e.wet=Math.max(e.wet,2);e.slow=Math.max(e.slow,.5);
@@ -257,7 +257,7 @@ function makeWar(sample,dist,boss){
         p.sealed=Math.max(p.sealed,laser?2.6:1.5);
         g.emit('bomb',e,p);
       }
-      if(k===19)e.low=1.4;
+      if(k===19)e.low=Math.max(e.low,1.4);
       e.cd=k===21?2.9:4;
       return;
     }

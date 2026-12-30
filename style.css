@@ -681,3 +681,18 @@ h1{font-size:44px;margin:0 0 15px;color:#ffdf65;text-shadow:0 4px 0 #7b3a16}
 #deep button:focus-visible,#deepBar button:focus-visible{outline:5px solid #fff5bd}
 #deep.calm *,#deep.calm *::before{animation:none!important;transition:none!important}
 .dflash{max-width:1250px;text-align:center;font-size:32px}
+
+/* Hero workshop */
+.fleetBar:has([data-act="workshop"]){width:1560px;gap:20px;padding-inline:28px}
+.workshop{width:1560px;height:620px;top:56%;display:grid;grid-template-columns:305px 600px 1fr;gap:24px;padding:24px;text-align:left}
+.workshop>div{display:grid;gap:18px;grid-template-rows:repeat(4,124px)}
+.workshop button{font-size:27px;padding:8px 14px}
+.workshop>div button{justify-content:flex-start;text-align:left;gap:12px}
+.workshop img{width:88px;height:92px}
+.workshop b,.workshop strong{color:#ffe485}
+.workshop small{display:block;color:#a1eafa;font-size:24px}
+.workshop>div b{position:absolute;bottom:16px;right:20px;font-size:24px}
+.workshop section{display:grid;gap:3px;line-height:1.2;font-size:26px;background:#081f3bbf;border-radius:24px;padding:10px 23px;height:560px;align-content:space-between}
+.workshop aside{display:flex;gap:16px;margin:6px 0 10px}
+.workshop aside button{flex:1;height:74px}
+.workshop section>.navyBtn{height:66px;margin:3px 0}

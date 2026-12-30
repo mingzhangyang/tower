@@ -52,11 +52,17 @@ function crewPanel(id,btn,row){
   });
   const status=active?'Lv.'+h.level+'　'+(h.next?'经验 '+h.xp+' / '+h.next:'满级')+'　熟练 '+journal.mastery[id]:
     available(id)?'熟练 '+journal.mastery[id]+' 波':'累计守住 '+r.unlock+' 波解锁';
+  let action=r.action;
+  if(h?.gear.path===0){
+    if(id===1)action=action.replace('6 秒','9 秒');
+    if(id===2)action=action.replace('7 秒','10 秒');
+    if(id===3)action=action.replace('35%','45%');
+  }else if(h?.gear.path===1&&id===2)action=action.replace('半伤','85% 伤害的');
   const tip=!available(id)?'首领试炼可自由体验全部英雄':!active&&locked?'本局英雄已锁定':
     active&&h.canSpec?'选择一项专精，本局生效':active&&h.path!==null?'专精已生效 · 本局保留':game.trial?'试炼全英雄开放 · 3 级出战':'全队击败 8 名敌人即可选择专精';
   return '<span class="crewHint">拖动头像换位</span><span class="crewHint hot">X 切换 · E 施法 · D 共鸣</span><h1>英雄港湾</h1><div class="crew">'+roster.map(portrait).join('')+'</div>'+
-    '<section class="skillInfo"><img src="'+artURL('k'+id)+'" alt=""><b>'+r.skill+'　·　'+(h?.cooldown||r.cd)+' 秒</b><small>'+status+'</small>'+
-    '<div>'+r.action+'</div><div><b>天赋</b>　'+r.trait+'</div></section>'+
+    '<section class="skillInfo"><img src="'+artURL('k'+id)+'" alt=""><b>'+r.skill+'　·　'+Number((h?.cooldown||r.cd).toFixed(2))+' 秒</b><small>'+status+(h?.gear.set>=0?' · '+Armory.sets[h.gear.set]+'套装':'')+'</small>'+
+    '<div>'+(h?.gear.path>=0?Armory.paths[id][h.gear.path]+'　':'')+action+'</div><div><b>天赋</b>　'+r.trait+'</div></section>'+
     '<div class="talents">'+paths.join('')+'</div>'+
     row(btn('tavern','酒馆'),btn('journal','日志'),'<span class="tip">'+tip+'</span>',btn(!active&&!locked&&available(id)?'recruit'+id:'close',
       !active&&!locked&&available(id)?'派遣出战':'返回战场','gold'));

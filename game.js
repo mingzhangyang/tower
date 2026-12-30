@@ -389,6 +389,10 @@ function reset(map=game?.expedition?'expedition':game?.stage.id||'caldera',trial
   clearSelection();speed=1;$('speed').querySelector('span').textContent='1×';
   game=run?Save.restore(run,onEvent):new Battle(onEvent,map,trial);
   game.fleet=journal.fleet;
+  if(!previous&&game.canRecruit){
+    game.armory=journal.armory;
+    for(const h of game.team)h.outfit(game.armory);
+  }
   if(previous)game.descend(previous);
   else if(!run){
     const lineup=journal.lineup.filter(available);

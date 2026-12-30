@@ -45,6 +45,7 @@ const Sea=(()=>{
   const fixed=daily||boss>=0,r=F.create(seed,d,fixed?[]:a.tech.slice())
   r.id=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
   r.daily=daily;r.team=fixed?[0,1]:journal.lineup.slice()
+  if(!fixed&&journal.armory)r.armory=Armory.decode(journal.armory)
   r.fleet=fixed?Fleet.fresh():{...journal.fleet,tech:journal.fleet.tech.map(n=>Math.min(n,2)),levels:journal.fleet.levels.map(n=>Math.min(n,2))}
   r.legacy=F.sample(r,'legacy',Array.from({length:12},(_,i)=>i),2)
   r.reward=P.pool(r,r.tech.includes(1)?3:1,3);r.phase='initial'
