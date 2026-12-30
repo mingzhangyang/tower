@@ -45,6 +45,7 @@ const DeepBattle=(()=>{
     if(name==='duet'&&this.item(7))this.queue(7,6,1)
     emit(name,p,...a)
    }
+   if(r.beacon)this.lit=1e6
    this.setup()
   }
   setup(){
@@ -280,7 +281,7 @@ const DeepBattle=(()=>{
    super.immobilize(e,key,t)
   }
   invoke(h){
-   this.counter(0);this.lit=this.clock+7;this.progress(9)
+   this.counter(0);this.lit=Math.max(this.lit||0,this.clock+7);this.progress(9)
    h.cd*=this.chill*(this.item(17)?.8:1)
    if(this.link(10))this.summon(16)
   }
@@ -296,6 +297,7 @@ const DeepBattle=(()=>{
   flagship(){
    if(!super.flagship())return false
    this.counter(1)
+   if(this.r.bearings)this.fleetCD*=.7
    if(this.item(18))this.fleetCD*=.75
    if(this.item(5)){this.summon(5);this.summon(5)}
    if(this.link(11))for(const e of this.enemies.slice())if(e.air&&e.hp<e.max*.35&&e.kind!==21)this.damage(e,e.max,'shock')
@@ -316,6 +318,9 @@ const DeepBattle=(()=>{
   tick(dt){
    if(this.state!=='fight')return
    const t=++this.ticks,first=this.enemies.find(e=>e.hp>0)
+   if(first&&this.r.hatch){
+    this.r.hatch=false;this.shock(first,250,this.ship);this.emit('stormStrike',first)
+   }
    if(this.item(0)&&t%30===1)for(const e of this.enemies){
     const a=e.past??=[];a.push(e.s);if(a.length>9)a.shift()
    }

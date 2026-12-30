@@ -70,6 +70,36 @@ const effects={
   else r.curses[k]=Math.min(P.contracts[k][4],r.curses[k]+Math.ceil(P.contracts[k][4]/2))
  }]
 }
+// One signature choice per tale changes this voyage immediately. These rolls
+// never consume army, merchant or relic randomness.
+const turns=[
+ [0,'信袋里另有 1 次重抽',r=>r.rerolls++],
+ [1,'每份未净化契约多取 1 碎片',r=>r.shards+=P.active(r).length],
+ [2,'掷币得 30 或 150 海币',r=>r.cash+=F.roll(r,'tale',2)?30:150],
+ [0,'跳过下次空袭',r=>r.shelter=true],
+ [2,'决斗训练，下战英雄强化',r=>r.heroBoost=true],
+ [1,'录音侦察，预览本章余下节点',r=>r.scout=true],
+ [2,'押中红心返还损失的生命',r=>{if(!F.roll(r,'tale',2))r.life+=2}],
+ [1,'每件传奇折算额外 15 海币',r=>r.cash+=15*r.bag.filter(k=>P.grade(k)===3).length],
+ [0,'整章开启所有后续岔路',r=>{
+   for(let z=r.path.length;z<Math.min(11,r.path.length+2);z++)
+    for(const n of r.map[z])n.next=r.map[z+1].map((_,j)=>j)
+ }],
+ [0,'本章下一战全程明灯',r=>r.beacon=true],
+ [1,'轴承给下一战旗舰冷却打七折',r=>r.bearings=true],
+ [2,'预支下一章军费 180 金',r=>r.bank=(r.bank||0)+180],
+ [0,'每个已觉醒契约修复 1 生命',r=>r.life=Math.min(20,r.life+Object.keys(r.curses).length-P.active(r).length)],
+ [2,'抄写全部契约，各推进四分之一',r=>{
+   for(const k of P.active(r)){const total=P.contracts[k][4];r.curses[k]=Math.min(total,r.curses[k]+Math.ceil(total/4))}
+ }],
+ [2,'下一战开场落雷，首敌受 250 伤害',r=>r.hatch=true],
+ [0,'幸存者交付本章层数等量结晶',r=>r.pending+=r.path.length],
+ [1,'月珠换取本章序号等量重抽',r=>r.rerolls+=Math.ceil(r.path.length/4)],
+ [0,'免费刻印首件未强化遗物',r=>{const k=r.bag.find(i=>!r.levels[i]);if(k!=null)r.levels[k]=1;else r.shards+=2}],
+ [1,'卖出星盘，下一场多给两份契约备选',r=>r.extraOffers=true],
+ [2,'每三件遗物修复 1 生命',r=>r.life=Math.min(20,r.life+Math.floor(r.bag.length/3))]
+]
+function hint(e,i){return turns[e][0]===i?' · '+turns[e][1]:''}
 function consequence(e,i){
  return [...new Set(outcomes[e][i])].map(k=>effects[k][0]).join(' / ')
 }
@@ -101,7 +131,7 @@ function secret(r){
 function arrive(r,j){
  if(!F.enter(r,j))return false
  const n=r.node
- n.offers=F.sample(r,'contract',P.contracts.map((_,i)=>i).filter(i=>!P.has(r,i)),n.type===4?6:3)
+ n.offers=F.sample(r,'contract',P.contracts.map((_,i)=>i).filter(i=>!P.has(r,i)),n.type===4?6:r.extraOffers?5:3)
  n.goods=P.pool(r,2,null,'shop');n.sold=[];n.refresh=2
  if(r.phase==='prepare'){
   if(r.promise&&r.path.length>r.promise){
@@ -110,7 +140,9 @@ function arrive(r,j){
    if(!granted)r.cash+=150
    r.promise=0
   }
+  r.extraOffers=false
   deliver(r)
+  if(r.raid&&r.shelter)r.raid=r.shelter=false
   if(r.path.length===12)secret(r)
   r.die=r.bag.includes(11)?F.roll(r,'dice',3):null
  }
@@ -129,6 +161,7 @@ function story(r,i){
   P.give(r,P.pool(r,1,3)[0]);r.life-=loss;r.rift=true
  }else if(r.tech.includes(4))r.shards+=4
  else return false
+ if(turns[e][0]===i)turns[e][2](r)
  if(i<3)r.echo={e,i,due:Math.min(12,Math.ceil(r.path.length/4)*4+1)}
  n.resolved=true;r.stories.push([e,i]);r.phase='map';return true
 }
@@ -165,6 +198,6 @@ function forge(r,i,op){
  r.bag=r.bag.filter(v=>!remove.includes(v));for(const v of remove)delete r.levels[v]
  if(add!=null)P.give(r,add);P.links(r);return true
 }
-return {consequence,heirlooms,favors,arrive,tales,story,price,buy,refresh,forge}
+return {hint,consequence,heirlooms,favors,arrive,tales,story,price,buy,refresh,forge}
 })()
 if(typeof module!=='undefined')module.exports=Depths

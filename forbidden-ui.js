@@ -86,7 +86,7 @@ const Sea=(()=>{
   const pos=(i,j)=>[176+(i%4)*355,295+(j-(r.map[i].length-1)/2)*190]
   let lines='',points=''
   for(let i=c*4;i<c*4+4;i++)r.map[i].forEach((n,j)=>{
-   const [x,y]=pos(i,j),done=r.path[i]===j,on=i===z&&allowed.includes(j),fog=i>z+(r.tech.includes(5)?2:1)
+   const [x,y]=pos(i,j),done=r.path[i]===j,on=i===z&&allowed.includes(j),fog=!r.scout&&i>z+(r.tech.includes(5)?2:1)
    if(i%4!==3)for(const k of n.next){
     const [u,v]=pos(i+1,k)
     lines+='<path d="M'+x+' '+y+' Q'+(x+165)+' '+(y-60)+' '+u+' '+v+'" stroke="'+(done||on?'#eec76e':'#8598bc77')+'"/>'
@@ -112,7 +112,7 @@ const Sea=(()=>{
    row(...[...n.goods.map(relic),'修复 5 生命','净化首份契约','下战塔伤 +20%','下战英雄 +40%','传奇宝箱','遗物重抽 +1'].map((s,i)=>btn('buy:'+i,s+'　'+D.price(r,i),'',n.sold.includes(i))))+
    row(btn('refresh','刷新遗物 · 25 海币 × '+n.refresh),btn('forge','遗物熔炉'),leave)
   if(q===9)return furnace(r)
-  const later=i=>'<small>'+(r.path.length===10?'终战':'下章')+' · '+D.consequence(e,i)+'</small>'
+  const later=i=>'<small>'+(r.path.length===10?'终战':'下章')+' · '+D.consequence(e,i)+D.hint(e,i)+'</small>'
   return '<div class="story13" style="background-position:'+e%5*25+'% '+Math.floor(e/5)*100/3+'%"></div>'+
    head(F.types[q]+' · '+t[0],t[1])+row(btn('story:0',t[2]+' · 修复 '+(q===6?8:3)+'，开通航线，后续获'+P.relics[D.heirlooms[e]][0]+later(0)),
     btn('story:1',t[3]+' · 海币 +'+(100+3*e)+'，下战空袭'+later(1)),btn('story:2',t[4]+' · 生命 −'+(2+e%3)+'，传奇，终战撕裂'+later(2),'prime'),

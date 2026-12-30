@@ -105,3 +105,33 @@ test('ledger survives history truncation and invalid outcomes',()=>{
  assert.equal(a.history.length,100);assert.equal(a.crystals,110)
  assert(!A.settle(a,setup('0'),'lost'))
 })
+test('auxiliary relics 12–23 apply actual modifiers and summons',()=>{
+ const r=fixture(0),base=new Deep(r)
+ const stats=(g,type)=>g.stats(require('./battle').newTower(type))
+ for(let i=12;i<24;i++){
+  const r=fixture(0);r.life=15;P.give(r,i)
+  const g=new Deep(r);g.start();g.spawnEnemy(0,100)
+  const e=g.enemies[0],gold=g.gold
+  switch(i){
+   case 12:assert.equal(g.extraChain,1);break
+   case 13:case 14:assert.equal(stats(g,14-i).dmg,stats(base,14-i).dmg*1.3);break
+   case 15:assert.equal(g.toxin,1.4);break
+   case 16:g.kills=9;g.damage(e,1e8,'bolt');assert.equal(g.friends.length,1);break
+   case 17:g.hero.cd=10;g.invoke(g.hero);assert.equal(g.hero.cd,8);break
+   case 18:g.flagship();assert.equal(g.fleetCD,21);break
+   case 19:g.damage(e,1e8,'bolt');assert.equal(g.gold,gold+e.pay+3);break
+   case 20:assert.equal(g.life,17);break
+   case 21:assert.equal(stats(g,3).range,stats(base,3).range*1.12);break
+   case 22:g.damage(e,1,'cannon');assert.equal(e.ember,3);break
+   case 23:for(const t of [4,5])assert.equal(stats(g,t).dmg,stats(base,t).dmg*1.4)
+  }
+ }
+})
+test('each tale has one signature decision, and the three dice faces affect distinct stats',()=>{
+ for(let i=0;i<20;i++)assert.equal([0,1,2].filter(x=>D.hint(i,x)).length,1)
+ const r=fixture(0);P.give(r,11)
+ const g=new Deep(r),t=g.slots[1],b=g.stats(t)
+ r.die=0;assert.equal(g.stats(t).dmg,b.dmg*1.4)
+ r.die=1;assert.equal(g.stats(t).range,b.range*1.4)
+ r.die=2;assert.equal(g.stats(t).delay,b.delay/1.5)
+})
