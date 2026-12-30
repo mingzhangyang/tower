@@ -429,9 +429,9 @@ const Sea=(()=>{
   ctx.restore()
  }
  function eye(e,w){
-  const t=reduced?0:game.clock,x=e.x,y=e.y-w*.43
+  const t=reduced?0:game.clock,x=e.x,y=e.y-w*.34
   const tint=e.countered?'#87fff0':e.phase===3?'#ff568e':'#bd85ff'
-  const r=w*(e.channel?.16:.105)
+  const r=w*(e.channel?.13:.08)
   glow(x,y,r*2,tint+'99')
   ellipse(x,y,r,r*.67,'#180829',tint,4)
   ellipse(x+Math.sin(t*3)*r*.3,y,r*.29,r*.52,tint,'white',2)
@@ -447,16 +447,34 @@ const Sea=(()=>{
   sky.addColorStop(0,'#120321ee');sky.addColorStop(1,'#36043500')
   ctx.fillStyle=sky;ctx.fillRect(0,0,1672,330)
   for(let i=0;i<9;i++){
-   const x=54+i*198,y=65+Math.sin(i+t)*34
-   const path=[{x,y:0},{x:x-30,y},{x:x+63,y:y+71},{x:x+23,y:y+115},{x:x+54,y:y+147+f*110}]
-   line(path,'#18072d',13+f*18);line(path,col,4);line(path,'#ffeaff',1.8)
+   const x=52+i*198,depth=(170+f*125)*(1+.32*Math.sin(i*19))
+   const path=Array.from({length:9},(_,j)=>({
+    x:x+Math.sin(i*23+j*9)*25+Math.sin(i*7)*j*8,y:depth*j/8
+   }))
+   ctx.beginPath();ctx.moveTo(x-59,0)
+   for(const [j,p] of path.entries())ctx.lineTo(p.x-4*(8-j),p.y)
+   for(let j=8;j>=0;j--)ctx.lineTo(path[j].x+3*(8-j),path[j].y)
+   ctx.closePath();ctx.fillStyle='#180928c9';ctx.fill()
+   for(let j=2;j<=8;j++){
+    const p=path[j],q=path[j-1]
+    line([q,p],col+'77',12-j);line([q,p],'#ffeaff',2.5-j*.2)
+    if(j===4||j===6){
+     const dx=i%2?42:-42
+     line([p,{x:p.x+dx,y:p.y+18},{x:p.x+dx*.7,y:p.y+31},{x:p.x+dx*1.8,y:p.y+54}],col,2)
+    }
+   }
    const p=path.at(-1)
-   glow(p.x,p.y,70,col+'77')
-   ctx.save();ctx.translate(p.x,p.y+30+(t*54+i*21)%135);ctx.rotate(i+t)
-   ctx.beginPath();ctx.moveTo(-11,-16);ctx.lineTo(14,-5);ctx.lineTo(1,23);ctx.closePath()
-   ctx.fillStyle='#250e4d';ctx.fill();ctx.strokeStyle=col;ctx.lineWidth=2;ctx.stroke();ctx.restore()
+   glow(p.x,p.y,55,col+'77')
+   for(let j=0;j<3;j++){
+    ctx.save();ctx.translate(p.x+Math.cos(j*7+i)*47,p.y+12+(t*(39+i)+i*21+j*43)%119);ctx.rotate(i+t+j)
+    ctx.scale(1-j*.25,1-j*.25)
+    ctx.beginPath();ctx.moveTo(-11,-16);ctx.lineTo(14,-5);ctx.lineTo(1,23);ctx.closePath()
+    ctx.fillStyle='#250e4d';ctx.fill();ctx.strokeStyle=col;ctx.lineWidth=1.8;ctx.stroke()
+    ctx.beginPath();ctx.moveTo(1,23);ctx.lineTo(-3,-6);ctx.lineTo(14,-5);ctx.fillStyle=col+'99';ctx.fill()
+    ctx.restore()
+   }
   }
-  textAt(g.reverse>g.clock?'逆行 · 裂隙封锁':'崩塌 '+Math.max(0,g.collapse-g.clock).toFixed(1)+' · 逆转门拦截',836,229,28,'#fff0da')
+
  }
  function lord(e){
   const w=e.illusion?118:210+e.phase*25

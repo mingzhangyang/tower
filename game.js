@@ -479,6 +479,8 @@ function selectGame(map,trial=0){
 }
 function bossStatus(e){
   if(game.r&&e.channel)return e.countered?'已破咒':Pact.contracts[e.intent][5]+' · 用'+Pact.tools[Pact.counter[e.intent]]+'打断'
+  if(game.r&&game.chapter===2&&e.phase===3&&game.collapse)
+    return game.reverse>game.clock?'世界崩塌 · 逆转已生效':'崩塌 '+Math.max(0,game.collapse-game.clock).toFixed(1)+' 秒 · 逆转门拦截'
   if(game.r)return game.chapter===2?['','深渊化身','吞噬契约','世界崩塌'][e.phase]:game.chapter?'点选手臂 · 打断增援与封塔':'英雄施法驱雾';
   if(e.kind===21)return phaseNames[e.phase]+' · '+(e.phase===3?'点选推进器减速':(e.phase===1?'舰炮 ':'激光 ')+Math.max(0,e.warn>0?e.warn:e.cd).toFixed(1)+' 秒 · 点选部件');
   if(e.kind===12)return e.cast?'落雷 '+e.cast.left.toFixed(1)+' 秒 · 拖塔或依次点 Ⅰ 和 Ⅱ':e.stun?'龙王已眩晕':'电索冷却时也可引雷反击';

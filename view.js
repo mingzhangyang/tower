@@ -367,6 +367,7 @@ function enemy(e){
       ellipse(x+Math.sin(j*4+e.id)*w*.39,y-w*t,5-t*3,5-t*3,'#adff25','#489300',1)
     }
   }
+  if(game.r&&kind===21)return; // The fixed boss HUD shows exact health.
   let width=bossKind(kind)?114:kind>8?64:47,top=y-w*(kind===21?.36:kind===0?.86:1)-10;
   ctx.fillStyle='#1c2436';ctx.beginPath();ctx.roundRect(x-width/2-2,top-2,width+4,11,4);ctx.fill();
   if(e.shield){
