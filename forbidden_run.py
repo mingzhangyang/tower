@@ -9,13 +9,13 @@ with sync_playwright() as pw:
     ev=p.evaluate
     p.goto('http://localhost:3000/?map=strait')
     ev("""()=>{
-        const b=Save.fresh();b.fleet.sand=4321;b.lineup=[0,1]
+        const b=Save.fresh();delete b.waters;b.fleet.sand=4321;b.lineup=[0,1]
         b.last='strait';b.runs.strait=Save.snapshot(game)
         localStorage.setItem('tidewatch.v12',JSON.stringify(b))
-        localStorage.removeItem('tidewatch.v14.base')
+        localStorage.removeItem('tidewatch.v15.base')
     }""")
     p.goto('http://localhost:3000/README.md')
-    ev("localStorage.removeItem('tidewatch.v14.base')")
+    ev("localStorage.removeItem('tidewatch.v15.base')")
     p.goto('http://localhost:3000/?map=strait')
     base=ev("localStorage.getItem('tidewatch.v12')")
     assert ev('journal.fleet.sand===4321')
