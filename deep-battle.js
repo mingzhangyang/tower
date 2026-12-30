@@ -39,7 +39,7 @@ const DeepBattle=(()=>{
    const s=super.stats(t),r=this.r
    if(!r)return s
    s.price=Math.round(s.price*(this.bad(1)?1.3:1))
-   s.dmg*= (this.pact(0)?1.35:1)*(r.boost?1.2:1)*(r.die===0?1.4:1)*
+   s.dmg*= (1+.04*Object.keys(r.levels).length)*(this.pact(0)?1.35:1)*(r.boost?1.2:1)*(r.die===0?1.4:1)*
     (t.type>=4&&this.item(23)?1.4:t.type<2&&this.item(14-t.type)?1.3:1)
    s.range*=(this.bad(2)?.8:1)*(this.item(21)?1.12:1)*(r.die===1?1.4:1)
    s.delay/=(this.pact(7)?1.5:1)*(this.over>this.clock?1.5:1)*(r.die===2?1.5:1)

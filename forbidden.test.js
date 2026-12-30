@@ -25,3 +25,15 @@ P.combos.forEach(([,id,c],i)=>{
  let r=fixture();P.give(r,id);if(c>=0)P.sign(r,c);assert(r.links.includes(i))
 })
 console.log('pact transitions and pairings passed')
+const D=require('./depths')
+for(let i=0;i<20;i++)for(let j=0;j<3;j++){
+ const r=fixture();D.arrive(Object.assign(r,{phase:'map'}),F.choices(r)[0]);r.node.event=i
+ assert(D.story(r,j));assert(!D.story(r,j));assert.equal(D.tales[i].length,5)
+}
+{
+ const r=fixture();r.phase='event';r.node={type:5,sold:[],goods:[1,4],refresh:2}
+ assert(D.buy(r,0));assert(!D.buy(r,0));assert(D.refresh(r));assert(D.refresh(r));assert(!D.refresh(r))
+ for(let i=12;i<15;i++)P.give(r,i)
+ assert(D.forge(r,12,'merge'));assert.equal(r.bag.length,2)
+ assert(D.forge(r,1,'break'));assert(!D.forge(r,1,'break'));assert(D.forge(r,r.bag[0],'upgrade'))
+}
