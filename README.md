@@ -1,6 +1,17 @@
-# 潮汐防线 · V13 禁忌海域
+# 潮汐防线 · V13.1 深渊精修
 
 [禁忌之门](index.html?map=forbidden)　·　[迷雾女王](index.html?trial=queen)　·　[沉海暴君](index.html?trial=tyrant)　·　[深渊意志](index.html?trial=will)　·　[版本记录](CHANGELOG.md)　·　[开发路线图](ROADMAP.md)
+
+## V13.1 · 深渊精修
+
+[战术与剧情指南](PLAYING.md)　·　[版本核对与测试口径](qa/verification.md)　·　[1,008 场逐局结果](qa/encounters.csv)
+
+进入**禁忌之门**，点三张首领肖像即可练习。试炼使用固定编队、怀表与弹匣，不动远征存档。完整航程从「开启远征」或「每日挑战」出发。
+
+- **先看潮线再建塔**。点波次打开情报。各章陆路、两处登陆点、满潮内湾、空路、八座塔台和浮台轨迹不同。低潮走下路，满潮走上路。移动塔台时保留原塔索敌偏好。
+- **先看读条再交技能**。深渊意志吞噬前有约 1.65 秒预警。按提示用英雄技、旗舰技或怒潮破咒。崩塌时用逆转门阻止敌群前跳。点背包可暂停查看契约与共鸣。
+- **九格满了仍可换装**。选择奖励，再选要拆的旧物。确认后获得对应碎片，旧刻印移除，重新计算联动。普通三选一若没出现已签契约的配件，有 2/3 机会从合资格的缺件中补进末格。
+- **同一艘船，两种存档**。母港仍用 V12 格式，禁忌海域沿用 V13 键。V13 已开始的战斗使用原路线到本战结束，再启用新地形。不要同时编辑两份进度。若提示另一个页面已更新，请先确认新页面进度，再刷新旧页。
 
 ## 第一次远征
 
@@ -31,14 +42,16 @@
 `forbidden.js` 负责种子流和路线，`pact.js` 管理构筑，`depths.js` 处理交易和故事，`deep-battle.js` 扩展原战斗引擎，`archive.js` 恢复快照和结算，`forbidden-ui.js` 管理界面。保持经典脚本加载顺序，新增脚本须同步维护 `pack.py`。
 
 ```sh
-node --test test.js twins.test.js war.test.js forbidden.test.js
+node --test test.js twins.test.js war.test.js forbidden.test.js polish.test.js
 node forbidden-balance.js
-python pack.py Tidewatch-V13.html
+node abyss-matrix.js > encounters.csv
+python pack.py Tidewatch-13.1.html
 python -m http.server 3000
 # 在另一终端运行，需要 Chromium 和 Playwright
 python forbidden_smoke.py
 python forbidden_run.py
 python forbidden_perf.py
+python polish_smoke.py
 ```
 
 ## V12 海陆空战争
