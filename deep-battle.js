@@ -2,6 +2,35 @@ const DeepBattle=(()=>{
  const node=typeof module!=='undefined'
  const B=node?require('./battle'):{Battle,War,Voyage,Hero,Resonance,sampleRoad}
  const P=node?require('./pact'):Pact,F=node?require('./forbidden'):Forbidden
+ // Shared immutable geometry. Pad state belongs to one battle only.
+ const charts=[]
+ function theater(c){
+  if(charts[c])return charts[c]
+  const [routes,pads,raft,high,low,channels,beach]=[
+   [['雾松滩','鹭羽岭'],[[476,253],[365,474],[650,640],[798,337],[1020,457],[1310,538],[1195,235],[1465,388]],[586,534],
+    [[710,220],[955,244],[1085,348],[1280,300]],[[766,460],[940,590],[1190,454],[1370,460]],
+    [[[20,540],[340,590],[760,523],[1100,645],[1445,530]],[[255,706],[610,640],[1000,520],[1380,610]],
+     [[26,320],[480,375],[840,225],[1270,438]],[[346,710],[720,330],[1050,430],[1300,320]],[[1588,667],[1110,530],[966,288],[1320,258]],
+     [[20,540],[320,548],[680,480],[1010,385],[1330,524]]],[504,1100]],
+   [['王墓堤','金钟廊'],[[525,300],[435,488],[743,610],[885,251],[1037,446],[1250,567],[1268,344],[1470,480]],[688,480],
+    [[760,351],[1010,212],[1140,276],[1340,245]],[[670,540],[943,518],[1190,393],[1380,436]],
+    [[[14,595],[456,580],[850,675],[1170,592],[1500,641]],[[179,697],[623,650],[958,572],[1240,667],[1450,560]],
+     [[16,425],[690,236],[1060,356],[1280,242]],[[350,690],[690,505],[910,270],[1230,432]],[[1580,720],[1300,530],[880,462],[1200,372]],
+     [[14,595],[456,580],[804,411],[1110,510],[1425,365]]],[610,1180]],
+   [['残星桥','日蚀环'],[[458,277],[402,475],[630,637],[817,389],[1070,498],[1340,530],[1118,269],[1430,407]],[592,521],
+    [[750,226],[975,284],[1130,408],[1380,241]],[[730,545],[950,451],[1175,605],[1395,505]],
+    [[[20,589],[468,635],[809,505],[1070,605],[1340,440]],[[210,690],[560,596],[980,654],[1270,477],[1490,610]],
+     [[22,288],[465,421],[916,274],[1320,408]],[[170,707],[615,480],[850,290],[1170,471]],[[1550,730],[1160,521],[813,427],[1120,333]],
+     [[20,589],[468,635],[809,505],[1100,346],[1420,490]]],[542,1010]]
+  ][c]
+  const point=([x,y])=>({x,y})
+  const head=B.War.stage.high.slice(0,B.War.stage.fork)
+  const road=a=>head.concat(B.sampleRoad([[591,381],...a,[1570,298]]))
+  const lanes=channels.map((a,k)=>B.sampleRoad([...a,k<2||k===5?[1624,385]:[1570,330]]))
+  const land=road(low)
+  const beaches=[0,65].map(off=>beach.map(x=>land.find(p=>p.x>=x+off)))
+  return charts[c]={routes,pads:pads.map(point),raftHigh:point(raft),high:road(high),low:land,lanes,beaches}
+ }
  return class extends B.Battle{
   constructor(r,emit=()=>{}){
    super(()=>{},'strait')
@@ -23,6 +52,13 @@ const DeepBattle=(()=>{
    const fork=this.stage.fork,head=this.stage.high.slice(0,fork)
    const path=y=>head.concat(B.sampleRoad([[591,381],[720,y],[945,y+(c-1)*68],[1160,355],[1350,380+c*35],[1570,298]]))
    this.stage={...this.stage,name:F.chapters[c],high:path(255+c*37),low:path(460+c*46)}
+   // Keep V13 geometry until an already started battle ends.
+   if(!r.waves)r.layout=131
+   if(r.layout===131){
+    Object.assign(this.stage,theater(c))
+    this.pads=this.stage.pads.map(p=>({...p,sealed:0}))
+    this.positionRaft()
+   }
    this.limit=r.trial?1:4
    if(!r.waves){
     const pick=s=>s[F.roll(r,'army',s.length)]
@@ -60,7 +96,7 @@ const DeepBattle=(()=>{
     if(this.chapter===2&&e.kind!==21&&!e.warp&&e.s>e.route.length*.36){
      e.s+=Math.floor(e.route.length*(this.reverse>this.clock?-.18:.16));e.warp=true;this.fx(10,e)
     }
-    if(this.chapter===1&&e.lane===0&&this.tide.high){e.route=B.War.routes[5];e.lane=5}
+    if(this.chapter===1&&e.lane===0&&this.tide.high){e.s*=this.stage.lanes[5].length/e.route.length;e.route=this.stage.lanes[5];e.lane=5}
     if(this.fog&&e.lane==null)e.hidden=Math.abs(e.x-820-480*Math.sin(this.clock))<225
     else if(e.lane==null)e.hidden=false
    }
@@ -70,30 +106,53 @@ const DeepBattle=(()=>{
    const c=this.chapter,r=this.r
    e.hidden=e.veil>this.clock&&!e.reveal&&!(this.lit>this.clock)
    e.reveal=Math.max(0,e.reveal-dt)
-   const phase=c!==2?1:e.hp>e.max*.68?1:e.hp>e.max*.32?2:3
-   if(e.phase!==phase){e.phase=phase;this.emit('transform',e)}
+   const phase=c!==2?(e.hp>e.max*.52?1:2):e.hp>e.max*.68?1:e.hp>e.max*.32?2:3
+   if(e.phase!==phase){
+    e.phase=phase;e.changed=this.clock
+    if(c===1&&e.parts.some(Boolean))e.shield+=e.max*.06
+    if(c===2&&phase===3)this.collapse=this.clock+4
+    this.emit('transform',e)
+   }
+   if(c===2&&phase>1){
+    const skills=P.active(r)
+    if(r.rift&&!skills.includes(11))skills.push(11)
+    e.intent=skills.length?skills[e.turn%skills.length]:null
+    if(e.intent!=null&&e.cd<=1.65&&e.cd>0&&!e.channel){
+     e.channel=true;this.emit('channel',e,e.intent)
+    }
+   }
    if(e.frozen||e.stun||(e.cd-=dt)>0)return
    e.turn++;e.cd=Math.max(2.4,6-phase-(this.bad(7)&&c===2?Math.min(1.5,e.age/16):0)-(r.d>=9?.6:0))
    const summon=k=>{if(this.enemies.length<55)this.spawnEnemy(k,1+c*.3)}
    const seal=t=>{const p=this.pads[F.roll(r,'boss',8)];p.sealed=t;this.emit('stormStrike',p)}
    if(!c){
-    this.mist=this.clock+4;e.veil=this.clock+1.8
-    const route=B.War.routes[e.lane===1?0:1];e.lane=e.lane===1?0:1
+    this.mist=this.clock+4;e.veil=this.clock+(phase===2?2.5:1.8)
+    const route=this.stage.lanes[e.lane===1?0:1];e.lane=e.lane===1?0:1
     e.s=e.s/e.route.length*route.length;e.route=route
-    for(let i=0;i<2;i++){this.child(e,13,false);this.enemies.at(-1).illusion=true}
+    if(!(this.lit>this.clock))for(let i=0;i<=phase&&this.enemies.length<55;i++){
+     this.child(e,13,false);this.enemies.at(-1).illusion=true
+    }else this.immobilize(e,'stun',1.6)
    }else if(c===1){
-    if(e.parts[0]){this.setTide(!this.tide.high,5);summon(13)}
-    if(e.parts[1])seal(3)
+    if(e.parts[0]){this.setTide(!this.tide.high,5);summon(phase===2?14:13)}
+    if(e.parts[1])seal(phase===2?4:3)
+    if(!e.parts.some(Boolean))this.immobilize(e,'stun',2)
    }else{
-    const skills=P.active(r)
-    if(r.rift&&!skills.includes(11))skills.push(11)
-    if(phase>1&&skills.length)this.absorb(e,skills[(e.turn-1)%skills.length])
+    if(e.countered){this.immobilize(e,'stun',2);e.countered=false}
+    else if(phase>1&&e.intent!=null)this.absorb(e,e.intent)
     else seal(1.6)
+    e.channel=false
     if(phase===3)summon(17)
    }
    if(r.d>=8||r.risk)summon(18)
   }
+  counter(tool){
+   const e=this.boss
+   if(!e?.channel||e.countered||P.counter[e.intent]!==tool)return
+   e.countered=true;this.emit('repel',e,e.intent)
+   this.damage(e,e.max*.04,'echo')
+  }
   absorb(e,i){
+   e.brand=i
    this.emit('absorb',e,i)
    const spawn=k=>{if(this.enemies.length<50)this.spawnEnemy(k,1.1)}
    const pad=()=>this.pads[F.roll(this.r,'boss',8)]
@@ -215,7 +274,7 @@ const DeepBattle=(()=>{
    super.immobilize(e,key,t)
   }
   invoke(h){
-   this.lit=this.clock+7;this.progress(9)
+   this.counter(0);this.lit=this.clock+7;this.progress(9)
    h.cd*=this.chill*(this.item(17)?.8:1)
    if(this.link(10))this.summon(16)
   }
@@ -230,12 +289,13 @@ const DeepBattle=(()=>{
   }
   flagship(){
    if(!super.flagship())return false
+   this.counter(1)
    if(this.item(18))this.fleetCD*=.75
    if(this.item(5)){this.summon(5);this.summon(5)}
    if(this.link(11))for(const e of this.enemies.slice())if(e.air&&e.hp<e.max*.35&&e.kind!==21)this.damage(e,e.max,'shock')
    return true
   }
-  surge(){if(!super.surge())return false;if(this.item(1))this.queue(1,2,.8);return true}
+  surge(){if(!super.surge())return false;this.counter(2);if(this.item(1))this.queue(1,2,.8);return true}
   rewind(){
    if(!this.item(0)||this.watch||this.state!=='fight'||!this.enemies.length)return
    this.watch=true
@@ -278,7 +338,13 @@ const DeepBattle=(()=>{
     if((v.left-=dt)<=0&&this.link(1))this.area(v,350,130)
    }
    this.friends=this.friends.filter(v=>v.left>0)
-   this.environment?.(dt)
+   if(this.collapse&&this.clock>=this.collapse&&this.boss){
+    if(!(this.reverse>this.clock)){
+     for(const e of this.enemies)if(e.kind!==21)e.s=Math.min(e.route.length-1,e.s+95)
+    }else this.immobilize(this.boss,'stun',2)
+    this.emit('rupture',this.boss);this.collapse=this.clock+6
+   }
+   this.environment(dt)
    super.tick(dt)
   }
  }

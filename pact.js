@@ -37,6 +37,7 @@ function sign(r,i){
  if(i===11)give(r,pool(r,1,3)[0])
  r.curses[i]=0;links(r);return true
 }
-return {contracts,relics,grade,combos,has,bad,active,links,give,pool,sign}
+const counter=[0,1,0,2,1,2,0,1,2,0,1,2],tools=['英雄技','旗舰技','怒潮']
+return {counter,tools,contracts,relics,grade,combos,has,bad,active,links,give,pool,sign}
 })()
 if(typeof module!=='undefined')module.exports=Pact

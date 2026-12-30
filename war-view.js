@@ -47,7 +47,7 @@ function drawStrait(){
     ctx.save();ctx.setLineDash([15,22]);ctx.lineDashOffset=-now*34;
     for(const i of [game.tide.high?5:0,1,2,3,4]){
       if(i>=2&&game.wave<4)continue;
-      const path=War.routes[i].filter((_,j)=>j%9===0);
+      const path=game.stage.lanes[i].filter((_,j)=>j%9===0);
       line(path,i===0||i===1||i===5?'#9bffffb8':'#fff2b8a3',4);
     }
     ctx.restore();
@@ -90,8 +90,8 @@ function partPos(e,i){
 }
 function focusPart(p){
   for(const e of game.enemies)if(e.parts?.length){
-    const i=e.parts.findIndex((hp,i)=>hp&&(i<2||e.phase===3)&&dist(p,partPos(e,i))<39);
-    if(i>=0){e.focus=i;notify('集火 · '+(i<2?'舰炮':'推进器')+' '+(i%2+1),900);return true}
+    const i=e.parts.findIndex((hp,i)=>hp&&(i<2||e.phase===3)&&dist(p,partPos(e,i))<(game.r?54:39));
+    if(i>=0){e.focus=i;notify('集火 · '+(game.r&&e.kind===21?['潮臂','锁臂'][i]:i<2?'舰炮':'推进器')+' '+(i%2+1),900);return true}
   }
 }
 function arkWings(e){
@@ -305,7 +305,7 @@ function warChart(c){
     v.strokeStyle='#14233e';v.lineWidth=15;v.stroke();v.strokeStyle=color;v.lineWidth=9;v.stroke();
   };
   path(game.route,'#ffcd44',[]);path(game.tide.high?game.stage.low:game.stage.high,'#ffdd81',[8,18]);
-  for(const i of [game.tide.high?5:0,1,2,3,4])path(War.routes[i],[0,1,5].includes(i)?'#6dfff3':'#eda0ff',i>=2&&i<=4?[32,22]:[]);
+  for(const i of [game.tide.high?5:0,1,2,3,4])path(game.stage.lanes[i],[0,1,5].includes(i)?'#6dfff3':'#eda0ff',i>=2&&i<=4?[32,22]:[]);
   for(let i=0;i<2;i++){
     const p=War.landing(game,i);
     v.font='64px sans-serif';v.fillStyle='#fff';v.fillText('⚓',p.x-28,p.y+24);

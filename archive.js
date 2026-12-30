@@ -3,7 +3,7 @@ const Archive=(()=>{
  const node=typeof module!=='undefined'
  const sim=node?require('./battle'):{War,Hero,Resonance,Voyage}
  const Deep=node?require('./deep-battle'):DeepBattle,S=node?require('./save'):Save,P=node?require('./pact'):Pact
- const extra='actions friends ticks attacks leaks watch over lit mist warning reverse lastDead'.split(' ')
+ const extra='collapse actions friends ticks attacks leaks watch over lit mist warning reverse lastDead'.split(' ')
  const fresh=()=>({version:13,crystals:0,best:0,wins:0,danger:1,highest:0,tech:[],found:[],seen:[],pure:[],lords:[],history:[],paid:[],volume:.32,effects:1})
  function snapshot(g){
   const s=S.snapshot(g)
@@ -20,7 +20,7 @@ const Archive=(()=>{
   g.positionRaft();g.pads.forEach((p,i)=>p.sealed=s.seals[i])
   for(const k of ['opened','boons'])g[k]=new Set(s[k])
   if(s.wire)g.wire={...s.wire,a:g.pads[s.wire.a],b:g.pads[s.wire.b],caught:new Set(s.wire.caught)}
-  const enemies=s.enemies.map(e=>({...e,route:e.lane==null?g.stage[e.route]:sim.War.routes[e.lane]}))
+  const enemies=s.enemies.map(e=>({...e,route:e.lane==null?g.stage[e.route]:g.stage.lanes[e.lane]}))
   g.enemies=enemies.slice(0,s.count)
   g.shots=s.shots.map(v=>({...v,target:enemies[v.target],tower:[...g.slots,...s.reserve][v.tower]}))
   return g

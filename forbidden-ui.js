@@ -334,7 +334,7 @@ const Sea=(()=>{
   ctx.drawImage(seafloor(g,c),0,0)
   if(g.state==='ready'||g.enemies.length<35){
    ctx.save();ctx.setLineDash([15,20]);ctx.lineDashOffset=reduced?0:-now*25
-   for(const k of [0,1,2,3,4,5])line(War.routes[k].filter((_,i)=>i%18===0),k<2||k===5?'#65ffde90':'#d9aaff60',3)
+   for(const k of [0,1,2,3,4,5])line((g.stage.trails??=g.stage.lanes.map(a=>a.filter((_,i)=>i%18===0)))[k],k<2||k===5?'#65ffde90':'#d9aaff60',3)
    ctx.restore()
   }
   if(c===2)for(const f of [.36,.52]){

@@ -16,7 +16,7 @@ function makeWar(sample,dist,boss){
     [[104,683],[575,488],[879,594],[1097,530],[1500,439]],
     [[1450,735],[1124,535],[950,397],[1200,329],[1500,439]]
   ].map(sample);
-  const flightPath=(g,index)=>g.depth?.sky?ringFlights[index-2]:routes[index];
+  const flightPath=(g,index)=>g.depth?.sky?ringFlights[index-2]:(g.stage?.lanes||routes)[index];
   const stage={lanes:routes,id:'strait',name:'断潮群岛',fork:dock.length,vents:[],routes:['珊瑚滩','瀑布岭'],chests:[],bosses:[21],
     high:lane([[636,318],[712,295],[790,248],[907,241],[990,260],[1042,318]]),
     low:lane([[655,446],[765,452],[880,484],[975,444],[1045,412]]),
@@ -57,7 +57,7 @@ function makeWar(sample,dist,boss){
   const sea=e=>e.kind>=13&&!e.air;
   const point=e=>({x:e.x,y:e.y-(e.z||0)-e.size*(e.kind===21?.18:.38)});
   const beaches=[0,75].map(offset=>[543,994].map(x=>stage.low.find(p=>p.x>=x+offset)));
-  const landing=(g,i)=>beaches[+g.tide.high][i];
+  const landing=(g,i)=>(g.stage?.beaches||beaches)[+g.tide.high][i];
   function init(g,e,index){
     const k=e.kind;
     const path=index??(e.air?2+e.id%3:k===21||k===14||e.id%2===0?(g.tide.high?5:0):1);
@@ -239,7 +239,7 @@ function makeWar(sample,dist,boss){
       }
       if(e.unload>0){
         if((e.unload-=dt)>0)return;
-        const target=beaches[e.berth][e.id%2];
+        const target=(g.stage.beaches||beaches)[e.berth][e.id%2];
         e.landed=true;
         for(let j=0;j<3;j++)reinforce(g,{x:target.x-j*40,y:target.y},j===1?1:0);
         g.emit('splash',e);e.hp=0;return;
@@ -288,7 +288,7 @@ function makeWar(sample,dist,boss){
   }
   function position(g,e,dt){
     if(e.unload>0){
-      const berth=beaches[e.berth][e.id%2],progress=1-e.unload/1.1;
+      const berth=(g.stage.beaches||beaches)[e.berth][e.id%2],progress=1-e.unload/1.1;
       e.x+=(berth.x-e.x)*progress;
       e.y+=(berth.y+44-e.y)*progress;
       e.heading+=(-.86-e.heading)*dt*3;
