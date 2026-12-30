@@ -120,3 +120,23 @@ test('legacy saves stay bare and malformed or unowned gear is rejected',()=>{
     assert.throws(()=>Save.decode(JSON.stringify(book)));
   }
 });
+test('strait air raid resumes with the same suppression, vortex and cooldowns',()=>{
+  for(const set of [0,1]){
+    const g=battle('strait',set);
+    g.start();g.timer=60;g.ship.cd=60;g.slots.fill(null);
+    g.spawnEnemy(18,10);
+    const plane=g.enemies[0];
+    assert.ok(plane.air);
+    Object.assign(plane,plane.route[460],{s:460,z:118});
+    assert.equal(g.hero.cast(g),set===1);
+    assert.ok(g.mate.cast(g));
+    for(let i=0;i<30;i++)g.tick(1/60);
+    if(set===1)assert.ok(plane.low>5);
+    const copy=Save.restore(Save.snapshot(g));copy.fleet=g.fleet;
+    assert.deepEqual(copy.team.map(h=>h.gear),g.team.map(h=>h.gear));
+    for(let i=0;i<180;i++){
+      g.tick(1/60);copy.tick(1/60);
+    }
+    assert.deepEqual(Save.snapshot(copy),Save.snapshot(g));
+  }
+});
