@@ -1,6 +1,6 @@
 # 潮汐防线 · V13.1 深渊精修
 
-[禁忌之门](index.html?map=forbidden)　·　[迷雾女王](index.html?trial=queen)　·　[沉海暴君](index.html?trial=tyrant)　·　[深渊意志](index.html?trial=will)　·　[版本记录](CHANGELOG.md)　·　[开发路线图](ROADMAP.md)
+[在线试玩 · 禁忌之门](https://tidewatch-abyss-131.wenjuan-bu-0596.chatgpt.site/?map=forbidden)　·　[迷雾女王](https://tidewatch-abyss-131.wenjuan-bu-0596.chatgpt.site/?trial=queen)　·　[沉海暴君](https://tidewatch-abyss-131.wenjuan-bu-0596.chatgpt.site/?trial=tyrant)　·　[深渊意志](https://tidewatch-abyss-131.wenjuan-bu-0596.chatgpt.site/?trial=will)　·　[版本记录](CHANGELOG.md)　·　[开发路线图](ROADMAP.md)
 
 ## V13.1 · 深渊精修
 
