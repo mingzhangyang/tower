@@ -51,13 +51,33 @@ def verify(browser, tmp, mobile):
     press('maps', 'duel-22', '#wave', 'close', '#launch')
     ev('''()=>{
         const before=JSON.stringify(Save.snapshot(game))
-        $('submerge').click();$('submerge').click()
+        const width=canvas.width,paint=paintBed
+        let builds=0
+        paintBed=ink=>{builds++;paint(ink)}
+        $('submerge').click()
+        render(0)
+        render(0)
+        if(builds!==1||bedKey!==0)throw Error('background not reused')
+        // Feed deterministic frame times without advancing the battle.
+        for(let i=0;i<23;i++)diveQuality.sample(.05,true)
+        render(0,.06)
+        if(!diveQuality.light||canvas.width>=width)throw Error('no downshift')
+        for(let i=0;i<239;i++)diveQuality.sample(1/60,true)
+        render(0,.03)
+        if(diveQuality.light||canvas.width!==width)throw Error('no recovery')
+        for(let i=0;i<23;i++)diveQuality.sample(.05,true)
+        render(0,.06)
+        $('submerge').click();render(0)
+        if(diveQuality.light||canvas.width!==width||builds!==1)throw Error('surface reset')
+        paintBed=paint
         if(before!==JSON.stringify(Save.snapshot(game)))throw Error('camera reset')
     }''')
     press('#submerge')
     press('#ping', '#ruins button:nth-child(2)')
     ev("""()=>{
         for(let i=0;i<180&&!game.rounds.length;i++)game.tick(1/60)
+        render(0)
+        if(bedKey!==2)throw Error('stale ruin')
         show('pause')
     }""")
     snap = ev('Save.snapshot(game)')

@@ -853,7 +853,7 @@ window.addEventListener('keydown',e=>{
   if('123456'.includes(e.key))chooseCard(+e.key-1);
 });
 window.addEventListener('resize',()=>{
-  resize();depthHUD();
+  resize();depthHUD();diveHUD();
   if(selected!==null&&game.slots[selected])manage(selected);
   if(modal)artReady.then(()=>render(0));
 });
@@ -864,7 +864,8 @@ document.addEventListener('visibilitychange',()=>{
 let last=0,acc=0,hudTime=0,finale=0;
 function frame(time){
   if(modal==="tavern")rehearse(time);
-  const dt=Math.min(.1,(time-last)/1000);
+  const frameSeconds=(time-last)/1000;
+  const dt=Math.min(.1,frameSeconds);
   last=time;
   if(!modal||finale>0){
     // Keep the fixed 60 Hz simulation. Only brief heavy hits at normal speed
@@ -879,7 +880,7 @@ function frame(time){
       if(time-hudTime>85||game.state!=='fight'){sync();hudTime=time}
     }
     if(game.state==='fight'&&time-lastSave>1500){saveNow();lastSave=time}
-    render(elapsed);
+    render(elapsed,frameSeconds);
     if(finale>0){
       finale=Math.max(0,finale-dt);
       if(!finale)$('overlay').hidden=false;

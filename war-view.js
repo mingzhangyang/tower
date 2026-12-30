@@ -2,9 +2,9 @@
 let low=false;
 const priorities=['接近灯塔','生命最高','生命最低','空军优先','舰船优先','首领优先'];
 const phaseNames=['','海上霸权','天空堡垒','末日坠落'];
-function drawStrait(){
+function drawStrait(below){
   const t=game.clock,storm=t%20>16;
-  if(!low&&!reduced){
+  if(!below&&!low&&!reduced){
     for(let i=0;i<44;i++){
       const x=(i*233+t*29)%1672,y=95+i*149%96;
       ellipse(x,y,4+9*Math.sin(t*2+i)**2,1.5,'#fffbc999');
@@ -53,10 +53,10 @@ function drawStrait(){
     ctx.restore();
     textAt('防空高地',865,391,22,'#fff799');
   }
-  game.pads.forEach((p,i)=>{if(i!==2)basaltPad(p)});
+  if(!below)game.pads.forEach((p,i)=>{if(i!==2)basaltPad(p)});
 }
 function wake(p,a,w){
-  if(low||reduced)return;
+  if(low||reduced||game.dive?.below)return;
   ctx.save();ctx.translate(p.x,p.y);ctx.rotate(a);
   for(let j=0;j<14;j++){
     const k=(game.clock*.94+j/14)%1;
@@ -343,54 +343,87 @@ function diveHUD(){
   $('depthControls').hidden=!d;
   $('ruins').hidden=game.trial!==22||!d?.below;
   if($('depthControls').hidden)return;
-  $('submerge').textContent=d.below?'↑ 上浮':'↓ 下潜';
-  $('submerge').setAttribute('aria-pressed',d.below);
+  const toggle=$('submerge');
+  if(toggle.getAttribute('aria-pressed')!==String(d.below)){
+    toggle.textContent=d.below?'↑ 上浮':'↓ 下潜';
+    toggle.setAttribute('aria-pressed',d.below);
+  }
   const contact=game.enemies.some(War.contact);
   $('ping').disabled=!!d.cooldown||!contact||game.state!=='fight';
-  $('ping').textContent=d.cooldown?'声呐 '+Math.ceil(d.cooldown)+'s':'◎ 声呐';
+  const label=d.cooldown?'声呐 '+Math.ceil(d.cooldown)+'s':'◎ 声呐';
+  if($('ping').textContent!==label)$('ping').textContent=label;
   if(!$('ruins').hidden)War.ruins.forEach((site,i)=>{
     const b=$('ruins').children[i],used=d.used.includes(i);
     b.style.top=(oy+site.y*ys)+'px';
     b.disabled=used||!game.boss||game.state!=='fight';
     b.classList.toggle('spent',used);
-    b.lastChild.textContent=used?'已唤醒':site.effect;
+    const text=used?'已唤醒':site.effect;
+    if(b.lastChild.textContent!==text)b.lastChild.textContent=text;
   });
 }
 const sonarLanes=[0,1,5].map(k=>War.stage.lanes[k].filter((_,j)=>j%15===0));
-function seabed(){
-  const t=reduced?0:game.clock;
-  ctx.save();
-  const wash=ctx.createLinearGradient(0,0,0,941);
+// Keep one opaque map in world coordinates. Only the fixed pads belong in
+// this layer. The raft, ice, tide, warnings and live contacts are drawn later.
+let bedMap,bedKey;
+function paintBed(ink){
+  ink.drawImage(sprites.strait,0,0);
+  game.pads.forEach((p,i)=>{if(i!==2)basaltPad(p,ink)});
+  const wash=ink.createLinearGradient(0,0,0,941);
   wash.addColorStop(0,'#047e98bb');wash.addColorStop(.6,'#032b52de');wash.addColorStop(1,'#030925f5');
-  ctx.fillStyle=wash;ctx.fillRect(0,-500,1672,2000);
+  ink.fillStyle=wash;ink.fillRect(0,0,1672,941);
   for(let i=0;i<8;i++){
-    const x=270*i+30*Math.sin(t*.4+i);
-    line([{x,y:0},{x:x-323,y:790}],'#69fff509',55+i*9);
+    const x=270*i+30*Math.sin(i);
+    line([{x,y:0},{x:x-323,y:790}],'#69fff509',55+i*9,ink);
   }
   if(game.trial===22)for(const [i,p] of War.ruins.entries()){
     const lit=!game.dive.used.includes(i);
-    ctx.save();ctx.translate(p.x,p.y);
-    if(lit)glow(0,0,150,'#25ebce80');
+    ink.save();ink.translate(p.x,p.y);
+    if(lit){
+      const halo=ink.createRadialGradient(0,0,0,0,0,150);
+      halo.addColorStop(0,'#25ebce80');halo.addColorStop(1,'#25ebce00');
+      ink.fillStyle=halo;ink.fillRect(-150,-150,300,300);
+    }
     for(const s of [-1,1]){
       const x=s*86;
-      ctx.fillStyle='#0b3851';ctx.fillRect(x-12,-48,24,109);
-      ctx.fillStyle=lit?'#56cbbc':'#40667f';ctx.fillRect(x-10,-48,5,109);
-      for(const y of [-48,50])ctx.fillRect(x-19,y,38,8);
+      ink.fillStyle='#0b3851';ink.fillRect(x-12,-48,24,109);
+      ink.fillStyle=lit?'#56cbbc':'#40667f';ink.fillRect(x-10,-48,5,109);
+      for(const y of [-48,50])ink.fillRect(x-19,y,38,8);
     }
-    line([{x:-115,y:-46},{x:0,y:-89},{x:115,y:-46}],'#448e99',13);
-    star(0,-77,15,lit?'#ffe390':'#416c86');
-    ellipse(0,64,131,19,'#04203d99','#299394',4);
-    ctx.restore();
+    line([{x:-115,y:-46},{x:0,y:-89},{x:115,y:-46}],'#448e99',13,ink);
+    star(0,-77,15,lit?'#ffe390':'#416c86',ink);
+    ellipse(0,64,131,19,'#04203d99','#299394',4,ink);
+    ink.restore();
   }
+}
+function seabed(){
+  const key=game.trial===22?game.dive.used.reduce((mask,i)=>mask|(1<<i),0):-1;
+  if(!bedMap){
+    bedMap=document.createElement('canvas');
+    bedMap.width=1672;bedMap.height=941;
+  }
+  if(bedKey!==key){
+    paintBed(bedMap.getContext('2d',{alpha:false}));
+    bedKey=key;
+  }
+  terrainImage(bedMap);
+  const t=reduced?0:game.clock;
+  ctx.save();
   ctx.setLineDash([21,18]);ctx.lineDashOffset=-t*26;
   for(const lane of sonarLanes)line(lane,'#79faff77',4);
   ctx.setLineDash([]);
-  if(!low)for(let i=0;i<54;i++)
-    ellipse(i*773%1672,940-(i*136+t*38)%940,3+i%5,3+i%5,null,'#9fffff66',2);
+  if(!low){
+    ctx.beginPath();
+    for(let i=0;i<(diveQuality.light?14:54);i++){
+      const x=i*773%1672,y=940-(i*136+t*38)%940,r=3+i%5;
+      ctx.moveTo(x+r,y);ctx.arc(x,y,r,0,tau);
+    }
+    ctx.strokeStyle='#9fffff66';ctx.lineWidth=2;ctx.stroke();
+  }
   ctx.restore();
 }
 function layerEnemy(e){
   const deep=e.z<0,below=game.dive.below;
+  if(!below&&!deep&&!(e.reveal&&War.contact(e)))return enemy(e);
   ctx.save();
   if(below&&!deep){
     ctx.globalAlpha=.5;
