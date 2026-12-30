@@ -1,6 +1,17 @@
-# 潮汐防线 · V13.1 深渊精修
+# 潮汐防线 · V14 传奇锻造
 
-[在线试玩 · 禁忌之门](https://tidewatch-abyss-131.wenjuan-bu-0596.chatgpt.site/?map=forbidden)　·　[迷雾女王](https://tidewatch-abyss-131.wenjuan-bu-0596.chatgpt.site/?trial=queen)　·　[沉海暴君](https://tidewatch-abyss-131.wenjuan-bu-0596.chatgpt.site/?trial=tyrant)　·　[深渊意志](https://tidewatch-abyss-131.wenjuan-bu-0596.chatgpt.site/?trial=will)　·　[版本记录](CHANGELOG.md)　·　[开发路线图](ROADMAP.md)
+[V13.1 在线试玩 · 禁忌之门](https://tidewatch-abyss-131.wenjuan-bu-0596.chatgpt.site/?map=forbidden)　·　[迷雾女王](https://tidewatch-abyss-131.wenjuan-bu-0596.chatgpt.site/?trial=queen)　·　[沉海暴君](https://tidewatch-abyss-131.wenjuan-bu-0596.chatgpt.site/?trial=tyrant)　·　[深渊意志](https://tidewatch-abyss-131.wenjuan-bu-0596.chatgpt.site/?trial=will)　·　[版本记录](CHANGELOG.md)　·　[开发路线图](ROADMAP.md)
+
+## V14 · 为双将锻造装备
+
+运行 `python -m http.server 3000`，打开 [本地母港](http://localhost:3000/) 的「传奇锻造」。也可运行 `python pack.py Tidewatch-14.html` 生成单文件离线版。上方公开试玩仍是 V13.1。
+
+1. 在左侧选英雄，中间选武器或护符。每件消耗 **12 星砂**，产生一个随机词条。锻造后点「穿戴」，右侧会比较穿戴前后的总加成。重铸立即消耗 **6 星砂**，替换为另一个词条。
+2. 给同一英雄穿上同系列两件，激活套装。破浪适合拦截陆军和舰船，逐风可让近战英雄攻击高空目标。混搭保留单件属性和词条。
+3. 穿戴武器后，首次选择进化消耗 **1 龙晶**。同一英雄可免费切换两个方向，卸下武器会暂停效果。在酒馆互换主副将，装备跟随英雄。
+4. 战役、风暴航线和无尽模式在可换将时同步配装。开战后锁定，带队进入无尽也会继承。普通禁忌远征在启航时锁定，局内遗物独立结算。每日挑战和禁忌之门的三场首领试炼不带装备。
+
+详见[配装示例与进化表](PLAYING.md#双将配装)。未使用锻造的旧档仍按原属性开战。
 
 ## V13.1 · 深渊精修
 
@@ -37,17 +48,18 @@
 
 ## 存档与开发
 
-基础档从 `tidewatch.v12` 或更早的兼容档复制到 `tidewatch.v13.base`，维持 V12 数据格式。原键保留。远征、研究、历史、结算流水独立写入 `tidewatch.v13.sea`。母港航海日志导出的 JSON 包含两部分。导入较旧远征档时保留当地已结算流水。仅支持本地单标签页游玩，无跨设备防作弊。离线文件与网页的存储空间通常不同，迁移请用 JSON。
+V14 优先读取 `tidewatch.v14.base`。首次运行从 `tidewatch.v13.base` 或 V12 至 V6 兼容档复制，保留原键。母港沿用 V12 结构，新增可选的 `armory` 字段，战局单独保存开战配装。请用 V14 导入带装备的 JSON，旧客户端会忽略新字段。远征、研究、历史、结算流水独立写入 `tidewatch.v13.sea`。母港航海日志导出的 JSON 包含两部分。导入较旧远征档时保留当地已结算流水。仅支持本地单标签页游玩，无跨设备防作弊。离线文件与网页的存储空间通常不同，迁移请用 JSON。
 
 `forbidden.js` 负责种子流和路线，`pact.js` 管理构筑，`depths.js` 处理交易和故事，`deep-battle.js` 扩展原战斗引擎，`archive.js` 恢复快照和结算，`forbidden-ui.js` 管理界面。保持经典脚本加载顺序，新增脚本须同步维护 `pack.py`。
 
 ```sh
-node --test test.js twins.test.js war.test.js forbidden.test.js polish.test.js
+node --test test.js twins.test.js war.test.js forbidden.test.js polish.test.js armory.test.js
 node forbidden-balance.js
 node abyss-matrix.js > encounters.csv
-python pack.py Tidewatch-13.1.html
+python pack.py Tidewatch-14.html
 python -m http.server 3000
 # 在另一终端运行，需要 Chromium 和 Playwright
+python armory_smoke.py
 python forbidden_smoke.py
 python forbidden_run.py
 python forbidden_perf.py
@@ -307,6 +319,7 @@ python3 war_smoke.py
 - expedition.js 负责分岔航线、波次、守住奖励和龙王技能。expedition-ui.js 负责海图、勋章、雷印操作和雷暴要塞特效。
 - abyss.js 负责环港路线、无尽波次、星炉、精英和星门。abyss-view.js 绘制漩涡、星门、回流和精英效果，提供星炉与波次情报。
 - voyage.js 负责遗物抽取、奇遇代价与战斗效果，treasure-ui.js 负责选择、配装、图鉴、绘卷与共鸣反馈。
+- armory.js 负责锻造、校验和属性计算，armory-ui.js 负责母港对比、穿戴与进化。
 - heroes.js 负责英雄战斗与成长，crew-ui.js 负责操作面板、技能动画和指挥预览。
 - save.js 负责快照、恢复与数据校验，journal.js 负责航海日志、浏览器存储与导入导出。
 - battle.js 负责路径、数值、固定时间步模拟和战斗事件。

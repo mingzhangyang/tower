@@ -1,6 +1,7 @@
 // Rebind references by index, including shots in flight and sold towers.
 const Archive=(()=>{
  const node=typeof module!=='undefined'
+ const equipment=node?require('./armory'):Armory
  const Deep=node?require('./deep-battle'):DeepBattle,S=node?require('./save'):Save,P=node?require('./pact'):Pact
  const extra='collapse actions friends ticks attacks leaks watch over lit mist warning reverse lastDead'.split(' ')
  const fresh=()=>({version:13,crystals:0,best:0,wins:0,danger:1,highest:0,tech:[],found:[],seen:[],pure:[],lords:[],history:[],paid:[],volume:.32,effects:1})
@@ -73,6 +74,7 @@ const Archive=(()=>{
   const r=a.run
   if(r){
    check(typeof r.id==='string'&&r.id.length&&typeof r.seed==='string'&&!r.trial)
+   if(r.armory!==undefined){check(!r.daily);r.armory=equipment.decode(r.armory)}
    check(ids(r.team,4)&&[1,2].includes(r.team.length)&&ids(r.bag,24))
    check(Number.isInteger(r.d)&&r.d>=1&&r.d<=10&&Number.isSafeInteger(r.pending)&&r.pending>=0)
    check(['initial','map','prepare','event','battle','reward','exit'].includes(r.phase))

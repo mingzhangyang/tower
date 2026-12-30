@@ -1,6 +1,8 @@
 // Heroes share the enemies' ground coordinate system. Only simulation time
 // advances their travel, attacks, recovery and fields.
 function makeHeroes(dist,bossKind){
+  const equipment=typeof module==='undefined'?Armory:require('./armory');
+  const bare=equipment.stats(equipment.fresh()[0]);
   const roster=[
     {name:'铁锚船长',role:'前排 · 控场',skill:'深海重锚',color:'#ffcd57',cd:15,hp:370,range:123,power:27,delay:1,unlock:0,
       action:'向最前方的敌群掷锚，造成范围伤害、回拉和 2 秒眩晕。',
@@ -31,8 +33,11 @@ function makeHeroes(dist,bossKind){
     return d<125?{...best}:null;
   }
   class Hero{
+    #gear=bare;
+    get gear(){return this.#gear}
+    outfit(racks){this.#gear=racks?equipment.stats(racks[this.id]):bare}
     constructor(g,id){
-      this.id=id;this.xp=g.trial?32:0;this.path=null;
+      this.id=id;this.outfit(g.armory);this.xp=g.trial?32:0;this.path=null;
       Object.assign(this,g.stage.high[g.stage.fork-18]);
       this.hp=this.max;this.down=this.cd=this.reload=this.boost=0;
       this.jump=this.zone=null;this.holding=[];this.face=-1;
@@ -41,10 +46,10 @@ function makeHeroes(dist,bossKind){
     get level(){return levels.filter(n=>this.xp>=n).length}
     get next(){return levels[this.level]}
     get factor(){return this.second?.62:1}
-    get cooldown(){return this.info.cd*(this.second?1.25:1)}
+    get cooldown(){return this.info.cd*(this.second?1.25:1)*(1-this.gear.haste/100)}
     get max(){return Math.round((this.info.hp+32*(this.level-1))*(this.second?.75:1))}
-    get power(){return this.info.power*this.factor*(1+.32*(this.level-1))}
-    get range(){return this.info.range}
+    get power(){return this.info.power*this.factor*(1+.32*(this.level-1))*(1+this.gear.power/100)}
+    get range(){return this.info.range+this.gear.range}
     get canSpec(){return this.level>=2&&this.path===null}
     specialize(i){
       if(!this.canSpec||!(i===0||i===1))return false;
@@ -78,7 +83,7 @@ function makeHeroes(dist,bossKind){
     }
     cast(g){
       if(this.cd||this.jump||this.down||g.state!=='fight')return false;
-      const foes=g.enemies.filter(e=>e.hp>0&&!e.hidden&&(!e.air||this.id===1||this.id===2||e.z<=(this.id===0?110:55)));
+      const foes=g.enemies.filter(e=>e.hp>0&&!e.hidden&&(!e.air||this.id===1||this.id===2||this.id===0&&this.gear.path===1||e.z<=(this.id===0?110:55)));
       if(!foes.length)return false;
       foes.sort((a,b)=>g.remaining(a)-g.remaining(b));
       const target=foes[0];
@@ -87,11 +92,11 @@ function makeHeroes(dist,bossKind){
       this.face=target.x>=this.x?1:-1;
       switch(this.id){
         case 0:{
-          const radius=this.path===0?219:170;
+          const radius=(this.path===0?219:170)+(this.gear.path===0?65:0);
           g.emit('anchor',target,radius,this);
           if(this.path===1)this.hp=Math.min(this.max,this.hp+this.max/2);
           for(const e of foes)if(dist(e,target)<radius){
-            if(e.air)e.low=3;
+            if(e.air)e.low=Math.max(e.low||0,this.gear.path===1?6:3);
             if(e.lane!=null)e.slow=3;
             g.immobilize(e,'stun',2);
             const pull=(this.path===0?235:115)*(bossKind(e.kind)?.35:1);
@@ -102,20 +107,20 @@ function makeHeroes(dist,bossKind){
           break;
         }
         case 1:
-          this.zone={x:target.x,y:target.y,left:6,timer:0};
+          this.zone={x:target.x,y:target.y,left:this.gear.path===0?9:6,timer:0};
           g.emit('vortex',this.zone,this);
           break;
         case 2:
-          this.boost=7;g.emit('forge',this);
+          this.boost=this.gear.path===0?10:7;g.emit('forge',this);
           break;
         case 3:
           this.holding=[];
           foes.sort((a,b)=>a.hp/a.max-b.hp/b.max);
-          for(const e of foes.slice(0,this.path===0?2:1)){
+          for(const e of foes.slice(0,(this.path===0?2:1)+(this.gear.path===1?1:0))){
             g.emit('blink',this,e);
             if(e.lane==null){this.x=e.x;this.y=e.y}
             else {e.exposed=4;e.cd+=3;g.emit('landing',this,e)}
-            const harm=bossKind(e.kind)?this.power*7:e.hp<=e.max*.35?e.hp:this.power*4;
+            const harm=bossKind(e.kind)?this.power*7:e.hp<=e.max*(this.gear.path===0?.45:.35)?e.hp:this.power*4;
             g.damage(e,harm,'hero',this);
             if(this.path===1&&e.hp<=0)this.recharge(8);
           }
@@ -129,7 +134,7 @@ function makeHeroes(dist,bossKind){
     split(g,p,st,targets){
       if(!this.buff(p))return;
       for(const target of targets.slice(1,this.path===0?3:2)){
-        g.shots.push({type:4,from:{x:p.x,y:p.y-65},target,time:0,duration:.23,dmg:st.dmg*.5*this.factor});
+        g.shots.push({type:4,from:{x:p.x,y:p.y-65},target,time:0,duration:.23,dmg:st.dmg*(this.gear.path===1?.85:.5)*this.factor});
       }
     }
     current(e){return this.zone&&dist(this.zone,e)<172}
@@ -139,7 +144,7 @@ function makeHeroes(dist,bossKind){
       if((z.left-=dt)<0){this.zone=null;return}
       z.timer-=dt;
       for(const e of g.enemies)if(e.hp>0&&this.current(e)){
-        if(e.air)e.low=1;
+        if(e.air)e.low=Math.max(e.low||0,1);
         e.wet=Math.max(e.wet,2);
         if(z.timer>0)continue;
         if(this.path===0&&!e.freezeCD){
@@ -148,7 +153,7 @@ function makeHeroes(dist,bossKind){
         if(this.path===1)g.shock(e,this.power*.56,z,'hero');
         else g.damage(e,this.power*.64,'hero',z);
       }
-      if(z.timer<=0)z.timer+=.75;
+      if(z.timer<=0)z.timer+=this.gear.path===1?.5:.75;
     }
     step(g,dt,claimed=[]){
       this.recharge(dt*(g.tech(2,6)?1.1:1));
@@ -167,7 +172,7 @@ function makeHeroes(dist,bossKind){
         if(k===1){Object.assign(this,j.to);this.jump=null;g.emit('rally',this);g.voyage?.land(g,this)}
         return;
       }
-      const near=g.enemies.filter(e=>e.hp>0&&!e.hidden&&(!e.air||this.id===1||e.z<40)&&dist(e,this)<this.range)
+      const near=g.enemies.filter(e=>e.hp>0&&!e.hidden&&(!e.air||this.id===1||this.gear.set===1||e.z<40)&&dist(e,this)<this.range)
         .sort((a,b)=>g.remaining(a)-g.remaining(b));
       if(!near.length){this.holding=[];return}
       if(!this.reload){
@@ -176,7 +181,8 @@ function makeHeroes(dist,bossKind){
         this.reload=this.info.delay/(g.tech(2,7)?1.12:1)*(g.voyage?.wind==='frenzy'?.65:1);
         this.face=e.x>=this.x?1:-1;
         g.emit('strike',this,e);
-        g.damage(e,this.power*(this.id===3&&e.hp<=e.max/2?2:1),'hero',this);
+        const advantage=this.gear.set===(e.air?1:0);
+        g.damage(e,this.power*(advantage?1.35:1)*(this.id===3&&e.hp<=e.max/2?2:1),'hero',this);
         g.voyage?.cleave(g,this,e);
       }
       // Keep an engagement until it ends. Re-sorting the line on progress
