@@ -2,6 +2,21 @@
 let low=false;
 const priorities=['接近灯塔','生命最高','生命最低','空军优先','舰船优先','首领优先'];
 const phaseNames=['','海上霸权','天空堡垒','末日坠落'];
+// A single high-resolution socket preserves the original draw order above
+// moving water and ice. The floating platform is rendered separately.
+let straitSocket;
+function drawStraitPads(){
+  if(!straitSocket){
+    straitSocket=document.createElement('canvas');
+    straitSocket.width=272;straitSocket.height=192;
+    const ink=straitSocket.getContext('2d');
+    ink.scale(2,2);
+    basaltPad({x:68,y:42},ink);
+  }
+  game.pads.forEach(({x,y},i)=>{
+    if(i!==2)ctx.drawImage(straitSocket,x-68,y-42,136,96);
+  });
+}
 function drawStrait(below){
   const t=game.clock,storm=t%20>16;
   if(!below&&!low&&!reduced){
@@ -53,7 +68,7 @@ function drawStrait(below){
     ctx.restore();
     textAt('防空高地',865,391,22,'#fff799');
   }
-  if(!below)game.pads.forEach((p,i)=>{if(i!==2)basaltPad(p)});
+  if(!below)drawStraitPads();
 }
 function wake(p,a,w){
   if(low||reduced||game.dive?.below)return;
