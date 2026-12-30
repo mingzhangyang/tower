@@ -24,6 +24,80 @@ const tales=[
 ].map(s=>s.split('|'))
 const favors=['亡灵舰队','古神赠礼','宝箱回信','逆时潮','老友归队','海妖祝福','庄家馈赠','黄金铸印','镜像双星','明灯','鲸歌','未来科技','血珊瑚','禁书残页','破壳雷霆','深潜者','潮月','匠人印记','星图','古树之心']
 const heirlooms=[5,6,11,0,17,13,19,8,7,21,6,10,14,15,12,23,20,22,4,9]
+// Each line is a three-choice story. A consequence travels with the run until
+// the next chapter, or the last boss if the choice was made in chapter three.
+const echoes=[
+ '家书抵港，亡魂点亮归途|龙骨烧出两片遗银|船长的遗嘱藏在怀表里',
+ '潮神翻身，暗礁露出水面|鳞片映出舰队伏兵|梦中巨鲸替你撞碎石门',
+ '宝箱替你保管了真名|谎言变成一枚假币|箱底的骰子有第七面',
+ '钟楼敲响遗失的一刻|铜屑拼成旧日航线|昨日的你留下半张图纸',
+ '老友在礁石后升起旗帜|赏金猎人误认了你的船|双刀交锋，无名者报上真名',
+ '歌声唤醒沉睡的水手|留声筒传出女王的警告|回声将月色凝成利刃',
+ '庄家揭开暗牌，灯塔仍在|筹码是沉船上的旧金|红心落下，赌桌化为灰烬',
+ '孩子手里攥着王城的钥匙|金像追到海岸，停在浪里|王座下藏着穷人的赎金',
+ '镜里多出一条返乡的船|碎镜把日光引向敌舰|另一个你替你背下一份诅咒',
+ '灯影穿透海雾|熄灭的塔成了海盗巢穴|影子找回自己的主人',
+ '鲸群在海峡列队迎接|齿轮残响惊动了守卫|鲸腹的炉火从未熄灭',
+ '未来的自己送来修复舱|电台的杂音暴露了航向|你捡到尚未铸成的弹头',
+ '祭坛的心跳与双将同步|断枝化作锋利的枪尖|血色珊瑚长成护城林',
+ '遗言的最后一页写着归途|散落的书页拼成通缉令|禁卷记载了契约的漏洞',
+ '幼鸟把闪电带回甲板|空壳引来失巢的狮鹫|雷鸣替第一炮点火',
+ '失踪的潜水员浮出水面|头盔里掉出一枚军章|海底的沉默变成护盾',
+ '贝群吐出一串潮星|贩珠人的船在月下搁浅|星核映亮无月的夜晚',
+ '船锚上多了铁匠的签名|船炉只剩最后一捧余烬|裂开的刀锋吸走了诅咒',
+ '星图上亮起第十三座岛|失去罗盘的船迷入暗流|船底的星光投射出归途',
+ '村民将树根织成船帆|最后一颗果实落进海里|古树将年轮借给灯塔'
+].map(s=>s.split('|'))
+// Outcome codes: provisions, hero/tower support, reinforcement, purification,
+// re-rolls and resources. Effects are shown before committing the choice.
+const outcomes=[
+ ['hs','gf','dr'],['vt','ba','gp'],['pr','ca','rr'],['rd','fg','th'],
+ ['hb','ga','pv'],['vh','fs','td'],['rc','bg','pp'],['gb','ga','cc'],
+ ['tr','bf','ph'],['vs','aa','pg'],['bt','fa','tg'],['dd','ac','tb'],
+ ['hh','bf','dv'],['pr','sa','pt'],['ts','af','tg'],['hv','gb','db'],
+ ['vr','ag','hd'],['gg','as','ps'],['rt','ba','gc'],['dh','cf','ds']
+]
+const effects={
+ h:['英雄 +40%',r=>r.heroBoost=true],t:['塔伤 +20%',r=>r.boost=true],
+ g:['碎片 +2',r=>r.shards+=2],r:['重抽 +1',r=>r.rerolls++],
+ c:['海币 +60',r=>r.cash+=60],d:['修复 3',r=>r.life=Math.min(20,r.life+3)],
+ a:['空袭',r=>r.raid=true],b:['军费 +130',r=>r.bank=(r.bank||0)+130],
+ s:['结晶 +5',r=>r.pending+=5],f:['增援铁甲舰',r=>r.armorRaid=true],
+ v:['军费 +80 并修复 1',r=>{r.bank=(r.bank||0)+80;r.life=Math.min(20,r.life+1)}],
+ p:['首契约进度 +50%（无则 +2 碎片）',r=>{
+  const k=P.active(r)[0]
+  if(k==null)r.shards+=2
+  else r.curses[k]=Math.min(P.contracts[k][4],r.curses[k]+Math.ceil(P.contracts[k][4]/2))
+ }]
+}
+function consequence(e,i){
+ return [...new Set(outcomes[e][i])].map(k=>effects[k][0]).join(' / ')
+}
+function deliver(r){
+ if(!r.echo||r.path.length<r.echo.due)return
+ const {e,i}=r.echo
+ for(const k of new Set(outcomes[e][i]))effects[k][1](r)
+ const msg=echoes[e][i]+' · '+consequence(e,i)
+ r.message=[r.message,msg].filter(Boolean).join('　')
+ ;(r.log??=[]).push(msg)
+ delete r.echo
+}
+function secret(r){
+ const choices=r.stories.map(x=>x[1]).join('')
+ if(r.stories.length!==3||r.secret)return
+ const ending={
+  '000':'无灯船队 · 三盏渔火照亮王城，沉没者替你镇守最后一夜。',
+  '111':'黄金葬礼 · 海盗把悬赏刻在灯塔上，你决定向他们收取过路费。',
+  '222':'第十三潮 · 镜中的舰长替你走进深渊，撕裂从此合拢。',
+  '012':'失落航线 · 你终于读懂海图背面那行字，归乡的船也能逆潮而行。'
+ }[choices]
+ if(!ending)return
+ r.secret=ending
+ if(choices==='000')r.boost=r.heroBoost=true
+ if(choices==='111')r.bank=(r.bank||0)+350
+ if(choices==='222')r.rift=false
+ if(choices==='012')r.pending+=24
+}
 function arrive(r,j){
  if(!F.enter(r,j))return false
  const n=r.node
@@ -36,6 +110,8 @@ function arrive(r,j){
    if(!granted)r.cash+=150
    r.promise=0
   }
+  deliver(r)
+  if(r.path.length===12)secret(r)
   r.die=r.bag.includes(11)?F.roll(r,'dice',3):null
  }
  return true
@@ -53,6 +129,7 @@ function story(r,i){
   P.give(r,P.pool(r,1,3)[0]);r.life-=loss;r.rift=true
  }else if(r.tech.includes(4))r.shards+=4
  else return false
+ if(i<3)r.echo={e,i,due:Math.min(12,Math.ceil(r.path.length/4)*4+1)}
  n.resolved=true;r.stories.push([e,i]);r.phase='map';return true
 }
 const prices=[110,145,55,120,65,65,95,45]
@@ -88,6 +165,6 @@ function forge(r,i,op){
  r.bag=r.bag.filter(v=>!remove.includes(v));for(const v of remove)delete r.levels[v]
  if(add!=null)P.give(r,add);P.links(r);return true
 }
-return {heirlooms,favors,arrive,tales,story,price,buy,refresh,forge}
+return {consequence,heirlooms,favors,arrive,tales,story,price,buy,refresh,forge}
 })()
 if(typeof module!=='undefined')module.exports=Depths

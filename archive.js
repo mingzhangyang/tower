@@ -33,7 +33,7 @@ const Archive=(()=>{
   r.life=g.life;r.bank=Math.min(300,Math.floor(g.gold*.2))
   r.cash+=75+(g.item(8)?Math.min(90,Math.floor(g.gold/10)):0)
   r.pending+=(2+r.node.type)*(1+g.chapter+r.risk)
-  r.boost=r.heroBoost=r.raid=false
+  r.boost=r.heroBoost=r.raid=r.armorRaid=false
   delete r.waves;delete r.field
   r.phase='reward';r.reward=P.pool(r,3,r.node.type===2?3:undefined)
   return true

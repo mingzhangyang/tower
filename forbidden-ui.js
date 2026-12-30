@@ -88,7 +88,9 @@ const Sea=(()=>{
  function inventory(r,forge=false){
   return row(...r.bag.map(i=>'<div class="ditem">'+relic(i)+(r.levels[i]?' ✦':'')+(forge?row(btn('break:'+i,'分解'),btn('upgrade:'+i,'强化'),btn('merge:'+i,'合成'),i===22?btn('special:22','铸凤凰'):''):'')+'</div>'))+
    row(...Object.keys(r.curses).map(i=>'<div class="ditem">'+pact(r,+i)+'</div>'))+
-   '<p>'+r.links.map(i=>P.combos[i][0]+' · '+P.combos[i][3]).join('　')+'</p>'
+   '<p>'+r.links.map(i=>P.combos[i][0]+' · '+P.combos[i][3]).join('　')+'</p>'+
+   '<p>线索　'+P.combos.flatMap(([name,id,c],i)=>r.links.includes(i)?[]:r.bag.includes(id)?[P.relics[id][0]+' 缺 '+(c<0?'双将':P.contracts[c][0])]:c>=0&&P.has(r,c)?[P.contracts[c][0]+' 缺 '+P.relics[id][0]]:[]).join('　')+'</p>'+
+   (r.log||[]).map(msg=>'<p>'+msg+'</p>').join('')
  }
  function encounter(r){
   const n=r.node,e=n.event,t=D.tales[e],q=n.type
@@ -97,9 +99,10 @@ const Sea=(()=>{
    row(...[...n.goods.map(relic),'修复 5 生命','净化首份契约','下战塔伤 +20%','下战英雄 +40%','传奇宝箱','遗物重抽 +1'].map((s,i)=>btn('buy:'+i,s+'　'+D.price(r,i),'',n.sold.includes(i))))+
    row(btn('refresh','刷新遗物 · 25 海币 × '+n.refresh),btn('forge','遗物熔炉'),leave)
   if(q===9)return furnace(r)
+  const later=i=>'<small>'+(r.path.length===10?'终战':'下章')+' · '+D.consequence(e,i)+'</small>'
   return '<div class="story13" style="background-position:'+e%5*25+'% '+Math.floor(e/5)*100/3+'%"></div>'+
-   head(F.types[q]+' · '+t[0],t[1])+row(btn('story:0',t[2]+' · 修复 '+(q===6?8:3)+'，开通航线，后续获'+P.relics[D.heirlooms[e]][0]+''),
-    btn('story:1',t[3]+' · 海币 +'+(100+3*e)+'，下战空袭'),btn('story:2',t[4]+' · 生命 −'+(2+e%3)+'，传奇，终战撕裂','prime'),
+   head(F.types[q]+' · '+t[0],t[1])+row(btn('story:0',t[2]+' · 修复 '+(q===6?8:3)+'，开通航线，后续获'+P.relics[D.heirlooms[e]][0]+later(0)),
+    btn('story:1',t[3]+' · 海币 +'+(100+3*e)+'，下战空袭'+later(1)),btn('story:2',t[4]+' · 生命 −'+(2+e%3)+'，传奇，终战撕裂'+later(2),'prime'),
     r.tech.includes(4)?btn('story:3','打捞 · 4 碎片'):'')+(q===4?row(...n.offers.map(i=>btn('altar:'+i,pact(r,i)))):'')
  }
  function furnace(r){
@@ -108,9 +111,9 @@ const Sea=(()=>{
  }
  function prepare(r){
   const c=chapter(r),n=r.node
-  return head((n.type===2?F.bosses[c]:F.types[n.type])+' · '+threats[n.threat],['英雄施法驱散移动雾障','涨潮淹没南路，舰船转向内湾','敌军通过裂隙跃迁，战中可逆转'][c]+'　／　可签一份契约，最多三份未净化')+
+  return (r.secret?head('隐秘终章',r.secret):'')+(r.log?.length?'<p>余波 · '+r.log.at(-1)+'</p>':'')+head((n.type===2?F.bosses[c]:F.types[n.type])+' · '+threats[n.threat],['英雄施法驱散移动雾障','涨潮淹没南路，舰船转向内湾','敌军通过裂隙跃迁，战中可逆转'][c]+'　／　可签一份契约，最多三份未净化')+
    (!n.signed?row(...n.offers.map(i=>btn('sign:'+i,pact(r,i),'choice',P.active(r).length>=3))):row(pact(r,n.signed-1)))+
-   '<p>终战吸收　'+(P.active(r).map(i=>P.contracts[i][5]).join(' · ')||'无')+'　／　每份觉醒令终战易伤 9%</p>'+
+   '<p>终战吸收　'+(P.active(r).map(i=>P.contracts[i][5]+' → '+P.tools[P.counter[i]]).join(' · ')||'无')+'　／　每份觉醒令终战易伤 9%</p>'+
    row(...P.active(r).map(i=>btn('wash:'+i,'净化 '+P.contracts[i][0]+' · '+(r.cash>=100?'100 海币':'牺牲 3 生命'),'',r.cash<100&&r.life<=3)))+
    row(r.die!=null?btn('dice','命运 · '+['强攻','远望','急速'][r.die]+' ／ 重投','',n.rolled):'',btn('bag','查看背包'),btn('fight','部署防线 ›','prime'))
  }
@@ -120,13 +123,18 @@ const Sea=(()=>{
   if(page==='collection')return head('遗物收藏')+row(btn('lab','返回研究所'))+row(...a.found.map(i=>'<div class="ditem">'+relic(i)+'</div>'))
   if(page==='history')return head('航程记录')+row(btn('lab','返回研究所'))+a.history.map(h=>'<p>'+h.seed+' · 危险 '+h.d+' · 击杀 '+h.kills+' · ◆ '+h.gain+'</p>').join('')
   if(page==='result')return head(notice)+row(btn('gate','禁忌之门'),btn('home','返回母港'))
+  if(page.startsWith('swap:')){
+   const id=+page.split(':')[1]
+   return head('选择拆解的旧物','换入 '+P.relics[id].join(' · ')+'。拆解会移除刻印和相应联动。')+
+    row(btn('resume','返回战利品'))+row(...r.bag.map(k=>btn('trade:'+k,relic(k)+'　+'+(1+P.grade(k))+' 碎片','choice')))
+  }
   if(page==='forge')return furnace(r)
   if(page==='bag')return head('远征背包 · '+r.bag.length+' / 9','旧世共鸣　'+r.legacy.map(i=>relics[i].name).join(' + ')+'　／　碎片 '+r.shards)+
    row(btn('resume','继续','prime'),btn('home','保存并返回母港'),btn('reduce',reduced?'精简动态':'完整动态'),'音乐 <input type="range" id="volume" value="'+100*a.volume+'">','音效 <input type="range" id="effects" value="'+100*a.effects+'">')+inventory(r)
   switch(r.phase){
    case 'map':return chart(r)
-   case 'initial':case 'reward':return head(r.phase==='initial'?'启航 · 传奇信物':'战利品 · 选取一件','装备上限 9 件 · 满载时可选择折现')+
-    row(...r.reward.map(i=>btn('take:'+i,relic(i),'choice',r.bag.length>=9)))+
+   case 'initial':case 'reward':return head(r.phase==='initial'?'启航 · 传奇信物':'战利品 · 选取一件','装备上限 9 件 · 满载可选旧物拆解后换装，或折现')+
+    row(...r.reward.map(i=>btn((r.bag.length===9?'swap:':'take:')+i,relic(i),'choice')))+
     row(btn('reroll','重抽 × '+r.rerolls,'',!r.rerolls),btn('take:-1','折现 80 海币'))
    case 'prepare':return prepare(r)
    case 'event':return encounter(r)
@@ -178,12 +186,19 @@ const Sea=(()=>{
   if(op==='plus'||op==='minus'){zoom=Math.max(.75,Math.min(2,zoom+(op==='plus'?.2:-.2)));return position()}
   if(op==='go'){
    if(!D.arrive(r,i))return
-   save()
    if(r.message){flash(r.message);delete r.message}
+   save()
    root.inert=true
    const v=$('vessel13'),b=root.querySelectorAll('.islet')[[...root.querySelectorAll('.islet button')].findIndex(x=>x.dataset.do===action&&!x.disabled)]
    if(b){v.style.left=b.style.left;v.style.top=parseFloat(b.style.top)-40+'px'}
    setTimeout(()=>{root.inert=false;dx=dy=0;zoom=1;open()},reduced?0:570);return
+  }
+  if(op==='swap'&&r.reward.includes(i))return open(action)
+  if(op==='trade'&&page.startsWith('swap:')){
+   const id=+page.split(':')[1]
+   if(!r.reward.includes(id)||!r.bag.includes(i)||r.bag.includes(id)||!confirm('拆解 '+P.relics[i][0]+'，换入 '+P.relics[id][0]+'？'))return
+   r.bag.splice(r.bag.indexOf(i),1);delete r.levels[i];r.shards+=1+P.grade(i)
+   return dispatch('take:'+id)
   }
   if(op==='take'){
    if(i<0)r.cash+=80

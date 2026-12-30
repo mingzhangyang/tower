@@ -67,8 +67,11 @@ const DeepBattle=(()=>{
      for(let a=0;a<20+j*2;a++)s+=pick(['0001129D','DDDEFG01','HHHIJ012','99AB002F'][n.threat]+'001DHH2')
      if(this.bad(10)||r.raid||r.d>=10)s+='HHHI'
      if(n.type===1||r.d>=6)s+='9AK'
+     if(r.armorRaid)s+='FF'
      if(n.type===2&&j===this.limit-1)s='00DHHL'+s.slice(5)
-     return [s,1.08,1+j*.42+c*.48+r.d*.06+n.type*.22+r.risk*.21]
+     // Keep the first two difficulties accessible. Later chapters compress escorts.
+     const pressure=Math.max(0,r.d-2)
+     return [s,1.08-c*.055-pressure*.036,1+j*.42+c*.48+r.d*.06+n.type*.22+r.risk*.21+pressure*c*.105]
     })
     if(this.item(20))r.life=Math.min(20,r.life+2)
     if(this.bad(0))r.life=Math.max(1,r.life-(r.d>=7?2:1))
@@ -82,7 +85,7 @@ const DeepBattle=(()=>{
    const e=this.enemies.at(-1),r=this.r
    if(k===21){
     e.name=F.bosses[this.chapter];e.speed=36;e.cd=2;e.turn=0;e.size=280
-    e.hp=e.max=Math.round((r.trial?5000:5200+this.chapter*2600)*(1+r.risk*.12+r.d*.035))
+    e.hp=e.max=Math.round((r.trial?5000:5200+this.chapter*2600)*(1+r.risk*.12+r.d*.035+Math.max(0,r.d-3)*.105))
     e.parts=this.chapter===1?Array(2).fill(e.hp*.14):[]
     if(this.chapter===1)e.shield=e.max*.15
    }else if(r.d>=2&&this.chance(23)){
@@ -208,7 +211,10 @@ const DeepBattle=(()=>{
    if(this.pact(2)&&this.chance(25))s.dmg*=2
    super.fire(t,p,s,targets)
    if(this.item(3)&&this.chance(20)){
-    super.fire(t,p,s,targets);this.fx(3,p)
+    // One proc per volley. A duplicate cannot advance the gear or reset cooldown.
+    const live=targets.filter(e=>e.hp>0),cd=t.cd,attacks=t.attacks
+    if(live.length)super.fire(t,p,s,live)
+    t.cd=cd;t.attacks=attacks;this.fx(3,p)
     if(this.link(3))this.over=this.clock+2
    }
    if(this.bad(7)&&(t.heat=(t.heat||0)+1)>=9){t.heat=0;t.cd+=1.6;this.emit('vent',p,'ember')}
@@ -265,7 +271,7 @@ const DeepBattle=(()=>{
    super.react(e,key)
    if(key==='conduct')this.progress(4)
    if(this.item(4)&&this.chance(30)){
-    const v=this.enemies.find(v=>v!==e&&v.hp>0)
+    const v=this.enemies.find(v=>v!==e&&v.hp>0&&Math.hypot(v.x-e.x,v.y-e.y)>145)||this.enemies.find(v=>v!==e&&v.hp>0)
     if(v){this.area(v,145,45,this.link(9)?.65:0);this.fx(4,v)}
    }
   }
@@ -313,6 +319,7 @@ const DeepBattle=(()=>{
    if(this.item(0)&&t%30===1)for(const e of this.enemies){
     const a=e.past??=[];a.push(e.s);if(a.length>9)a.shift()
    }
+   if(!this.bad(4))this.warning=null
    if(this.bad(4)&&t%600===480)this.warning=F.roll(this.r,'combat',8)
    if(this.warning!=null&&t%600===0){
     const p=this.pads[this.warning];p.sealed=3;this.emit('stormStrike',p);this.warning=null
@@ -322,7 +329,7 @@ const DeepBattle=(()=>{
     for(const e of this.enemies)if(Math.abs(e.x-first.x)<300){e.push=.7;e.back=100}
    }
    if(first&&this.item(9)&&t%180===0){
-    this.area(first,this.r.kills>=150?220:50,55,this.r.kills>=60?.6:0);this.fx(9,first)
+    this.area(first,this.r.kills>=150?220:90,55,this.r.kills>=60?.6:0);this.fx(9,first)
     if(this.link(5)&&t%1800===0)this.life=Math.min(20,this.life+1)
    }
    const due=this.actions.filter(a=>a.at<=this.clock)
